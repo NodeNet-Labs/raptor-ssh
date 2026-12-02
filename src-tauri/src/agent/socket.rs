@@ -15,7 +15,10 @@ const IO_TIMEOUT: Duration = Duration::from_secs(2);
 #[cfg(target_os = "macos")]
 const DEFAULT_PATHS: &[(&str, &str)] = &[
     ("1Password", "Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"),
+    // Direct download.
     ("Bitwarden", ".bitwarden-ssh-agent.sock"),
+    // Mac App Store build: sandboxed, so the socket lives in its container.
+    ("Bitwarden (App Store)", "Library/Containers/com.bitwarden.desktop/Data/.bitwarden-ssh-agent.sock"),
     ("Proton Pass", ".ssh/proton-pass-ssh-agent.sock"),
     ("Secretive", "Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh"),
 ];
