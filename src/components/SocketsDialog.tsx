@@ -7,10 +7,12 @@ import { Dialog } from "./Dialog";
 interface Props {
   snapshot: Snapshot;
   apply: (snapshot: Snapshot) => void;
+  onOpenInclude: () => void;
   onClose: () => void;
 }
 
-export function SocketsDialog({ snapshot, apply, onClose }: Props) {
+export function SocketsDialog({ snapshot, apply, onOpenInclude, onClose }: Props) {
+  const { output } = snapshot;
   const { busy, error, run } = useAction(apply);
   const [editing, setEditing] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
@@ -104,6 +106,43 @@ export function SocketsDialog({ snapshot, apply, onClose }: Props) {
             </button>
           </div>
         </form>
+
+        <section className="ssh-config">
+          <span className="field__label">SSH config</span>
+          <div className="ssh-config__row">
+            <span
+              className={`dot ${output.included ? "dot--online" : "dot--offline"}`}
+              aria-hidden="true"
+            />
+            <div className="ssh-config__main">
+              <code className="ssh-config__path">{output.config_path}</code>
+              <span className="muted">
+                {output.included === true
+                  ? "Included in ~/.ssh/config"
+                  : output.included === false
+                    ? "Not included in ~/.ssh/config yet"
+                    : "Couldn't read ~/.ssh/config"}
+              </span>
+            </div>
+            <button type="button" className="btn btn--small" onClick={onOpenInclude}>
+              {output.included ? "Details" : "Set up Include…"}
+            </button>
+          </div>
+          <label className="check">
+            <input
+              type="checkbox"
+              role="switch"
+              className="switch"
+              checked={!output.hide_include_prompt}
+              disabled={busy}
+              onChange={(e) => run(() => api.setHideIncludePrompt(!e.target.checked))}
+            />
+            <span>
+              Offer to set up the Include after saving a key
+              <span className="field__hint">Only shown while ~/.ssh/config doesn't include the generated config.</span>
+            </span>
+          </label>
+        </section>
       </div>
 
       <footer className="dialog__footer">

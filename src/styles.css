@@ -19,6 +19,9 @@
   --error-bg: #fde8e8;
   --error-border: #f3b4b4;
   --error-text: #7a1d1d;
+  --success-bg: #e6f6ec;
+  --success-border: #a8dcb9;
+  --success-text: #1d5a34;
 
   --radius: 10px;
   --shadow: 0 1px 2px rgb(0 0 0 / 6%);
@@ -46,6 +49,9 @@
     --error-bg: #3d1f1f;
     --error-border: #6e2f2f;
     --error-text: #f5b3b3;
+    --success-bg: #1c3325;
+    --success-border: #2f5a3e;
+    --success-text: #a6e3bb;
 
     --shadow: none;
   }
@@ -963,4 +969,75 @@ fieldset.plain {
   .fields {
     grid-template-columns: 1fr;
   }
+}
+
+/* ---- include / ssh config ---- */
+
+.alert--success {
+  background: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success-text);
+}
+
+.snippet {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.snippet__text,
+.path-box {
+  flex: 1;
+  min-width: 0;
+  display: block;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.path-box {
+  color: var(--muted);
+}
+
+.check--inline {
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.check input[type="checkbox"]:not(.switch) {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.ssh-config {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.ssh-config__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ssh-config__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ssh-config__path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

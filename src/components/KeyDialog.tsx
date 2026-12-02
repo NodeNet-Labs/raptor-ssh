@@ -2,6 +2,7 @@ import { useId, useRef, useState, type ChangeEvent, type FormEvent, type ReactNo
 import { api, type KeyConfig, type KeyView, type Snapshot } from "../api";
 import { algorithmLabel, publicKeyLine } from "../format";
 import { technicalInput, useAction } from "../useAction";
+import { CopyButton } from "./Copy";
 import { Dialog } from "./Dialog";
 import { OptionsEditor, optionRows, type OptionRow } from "./OptionsEditor";
 
@@ -11,6 +12,8 @@ interface Props {
   /** False if the key has vanished from the snapshot (its agent went offline). */
   available: boolean;
   apply: (snapshot: Snapshot) => void;
+  /** Called with the new snapshot after a successful save (not a removal). */
+  onSaved?: (snapshot: Snapshot) => void;
   onClose: () => void;
 }
 
@@ -22,7 +25,7 @@ interface FormState {
   user: string;
 }
 
-export function KeyDialog({ view, available, apply, onClose }: Props) {
+export function KeyDialog({ view, available, apply, onSaved, onClose }: Props) {
   const { key, config } = view;
   const { busy, error, setError, run } = useAction(apply);
 
@@ -51,7 +54,10 @@ export function KeyDialog({ view, available, apply, onClose }: Props) {
     e.preventDefault();
     const built = buildConfig(form, options);
     if (typeof built === "string") return setError(built);
-    if (await run(() => api.configureKey(key.fingerprint, built))) onClose();
+    const saved = await run(() => api.configureKey(key.fingerprint, built));
+    if (!saved) return;
+    onClose();
+    onSaved?.(saved);
   }
 
   async function remove() {
@@ -183,6 +189,12 @@ function KeyDetails({ view }: { view: KeyView }) {
         )}
         <dt>Status</dt>
         <dd>{status}</dd>
+        {view.pub_path && (
+          <>
+            <dt>Saved as</dt>
+            <dd className="mono">{view.pub_path}</dd>
+          </>
+        )}
       </dl>
       <PublicKey line={publicKeyLine(key)} />
     </section>
@@ -190,31 +202,12 @@ function KeyDetails({ view }: { view: KeyView }) {
 }
 
 function PublicKey({ line }: { line: string }) {
-  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const textRef = useRef<HTMLElement>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  async function copy() {
-    clearTimeout(timer.current);
-    try {
-      await navigator.clipboard.writeText(line);
-      setState("copied");
-    } catch {
-      // Fall back to selecting it so ⌘C works.
-      const el = textRef.current;
-      if (el) window.getSelection()?.selectAllChildren(el);
-      setState("failed");
-    }
-    timer.current = setTimeout(() => setState("idle"), 2000);
-  }
-
   return (
     <div className="pubkey">
       <div className="pubkey__head">
         <span className="field__label">Public key</span>
-        <button type="button" className="btn btn--small" onClick={copy}>
-          {state === "copied" ? "Copied" : state === "failed" ? "Press ⌘C" : "Copy"}
-        </button>
+        <CopyButton text={line} selectRef={textRef} />
       </div>
       <code ref={textRef} className="pubkey__text">
         {line}

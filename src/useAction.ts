@@ -3,22 +3,24 @@ import { errorMessage, type Snapshot } from "./api";
 
 /**
  * Runs a backend command that returns a snapshot, tracking busy state and
- * the error message to show. `run` resolves to whether it succeeded.
+ * the error message to show. `run` resolves to the new snapshot, or null
+ * if it failed.
  */
 export function useAction(apply: (snapshot: Snapshot) => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const run = useCallback(
-    async (action: () => Promise<Snapshot>): Promise<boolean> => {
+    async (action: () => Promise<Snapshot>): Promise<Snapshot | null> => {
       setBusy(true);
       setError(null);
       try {
-        apply(await action());
-        return true;
+        const snapshot = await action();
+        apply(snapshot);
+        return snapshot;
       } catch (e) {
         setError(errorMessage(e));
-        return false;
+        return null;
       } finally {
         setBusy(false);
       }

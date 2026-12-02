@@ -35,6 +35,8 @@ export interface KeyView {
   /** Online sockets holding the key; empty means offline. */
   sockets: SocketRef[];
   last_seen: SocketRef | null;
+  /** For configured keys: "~/.ssh/raptor-ssh/keys/<name>.pub". */
+  pub_path: string | null;
 }
 
 export type SocketStatus =
@@ -55,6 +57,29 @@ export interface SocketView {
   status: SocketStatus;
 }
 
+/** The generated files and whether ~/.ssh/config uses them. */
+export interface OutputStatus {
+  /** "~/.ssh/raptor-ssh/config" */
+  config_path: string;
+  /** "Include ~/.ssh/raptor-ssh/config" */
+  include_line: string;
+  /** null if ~/.ssh/config couldn't be read. */
+  included: boolean | null;
+  /** Last failure writing the generated files. */
+  error: string | null;
+  hide_include_prompt: boolean;
+}
+
+export type IncludeOutcome =
+  | { result: "already_included" }
+  /** backup is null when there was no ~/.ssh/config before. */
+  | { result: "added"; backup: string | null };
+
+export interface AddIncludeResponse {
+  outcome: IncludeOutcome;
+  snapshot: Snapshot;
+}
+
 export interface Snapshot {
   sockets: SocketView[];
   /** Configured keys (by name), then unconfigured live keys. */
@@ -62,6 +87,7 @@ export interface Snapshot {
   /** Unix seconds; null until the first check finishes. */
   refreshed_at: number | null;
   include_env_socket: boolean;
+  output: OutputStatus;
 }
 
 export const SNAPSHOT_EVENT = "snapshot-updated";
@@ -84,6 +110,9 @@ export const api = {
   configureKey: (fingerprint: string, config: KeyConfig) =>
     invoke<Snapshot>("configure_key", { fingerprint, config }),
   unconfigureKey: (fingerprint: string) => invoke<Snapshot>("unconfigure_key", { fingerprint }),
+
+  setHideIncludePrompt: (hide: boolean) => invoke<Snapshot>("set_hide_include_prompt", { hide }),
+  addInclude: () => invoke<AddIncludeResponse>("add_include"),
 };
 
 export function onSnapshot(callback: (snapshot: Snapshot) => void): Promise<UnlistenFn> {

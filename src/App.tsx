@@ -1,6 +1,7 @@
 import { useState } from "react";
-import type { KeyView, SocketView } from "./api";
+import type { KeyView, Snapshot, SocketView } from "./api";
 import { KeyCard, KeyCardSkeleton } from "./components/KeyCard";
+import { IncludeDialog } from "./components/IncludeDialog";
 import { KeyDialog } from "./components/KeyDialog";
 import { SocketsDialog } from "./components/SocketsDialog";
 import { formatTime, socketStatus } from "./format";
@@ -11,6 +12,15 @@ export default function App() {
   /** The key whose dialog is open, as it was when opened. */
   const [openKey, setOpenKey] = useState<KeyView | null>(null);
   const [agentsOpen, setAgentsOpen] = useState(false);
+  const [includeOpen, setIncludeOpen] = useState(false);
+  /** The output error the user dismissed; a different one shows again. */
+  const [dismissedOutputError, setDismissedOutputError] = useState<string | null>(null);
+  const outputError = snapshot?.output.error ?? null;
+
+  // After saving a key, offer the Include line until it's set up (or hidden).
+  const promptForInclude = (saved: Snapshot) => {
+    if (saved.output.included === false && !saved.output.hide_include_prompt) setIncludeOpen(true);
+  };
 
   const loaded = snapshot?.refreshed_at != null;
   const keys = snapshot?.keys ?? [];
@@ -52,6 +62,9 @@ export default function App() {
 
       {warning && <Banner kind="warning" message={warning} onDismiss={dismissWarning} />}
       {error && <Banner kind="error" message={error} onDismiss={dismissError} />}
+      {outputError && outputError !== dismissedOutputError && (
+        <Banner kind="error" message={outputError} onDismiss={() => setDismissedOutputError(outputError)} />
+      )}
 
       <main className="content">
         {!loaded ? (
@@ -108,11 +121,21 @@ export default function App() {
           view={liveOpenKey ?? openKey}
           available={liveOpenKey != null}
           apply={apply}
+          onSaved={promptForInclude}
           onClose={() => setOpenKey(null)}
         />
       )}
       {agentsOpen && snapshot && (
-        <SocketsDialog snapshot={snapshot} apply={apply} onClose={() => setAgentsOpen(false)} />
+        <SocketsDialog
+          snapshot={snapshot}
+          apply={apply}
+          onOpenInclude={() => setIncludeOpen(true)}
+          onClose={() => setAgentsOpen(false)}
+        />
+      )}
+      {/* Rendered last so it stacks above the Agents dialog when opened from there. */}
+      {includeOpen && snapshot && (
+        <IncludeDialog output={snapshot.output} apply={apply} onClose={() => setIncludeOpen(false)} />
       )}
     </div>
   );
