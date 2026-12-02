@@ -13,6 +13,8 @@
     "windows": [
       {
         "title": "Raptor SSH",
+        "theme": "Dark",
+        "backgroundColor": "#0a0b0b",
         "width": 900,
         "height": 640,
         "minWidth": 560,

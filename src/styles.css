@@ -1,60 +1,39 @@
+/* One dark theme: near-black neutrals, with the icon's green
+   (src-tauri/app-icon.svg) kept to a faint tint on borders and to accents. */
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
 
-  --bg: #f5f5f7;
-  --surface: #ffffff;
-  --surface-2: #ececf0;
-  --border: #dcdce1;
-  --text: #1d1d1f;
-  --muted: #6e6e73;
-  --accent: #2f6fde;
+  --bg: #0a0b0b;
+  --surface: #111312;
+  --surface-2: #181b19;
+  --well: #060707;
+  --border: #1d2722;
+  --border-hover: #2a3a31;
+  --text: #e5e7e6;
+  --muted: #8a908d;
 
-  --online: #2e9f5b;
-  --offline: #a1a1a6;
-  --error: #d14343;
+  --accent: #4f9c7b;
+  --accent-fill: #2f6a52;
+  --accent-fill-hover: #367759;
+  --accent-ink: #f1f5f3;
 
-  --warn-bg: #fff4d6;
-  --warn-border: #f0d78c;
-  --warn-text: #5c4300;
-  --error-bg: #fde8e8;
-  --error-border: #f3b4b4;
-  --error-text: #7a1d1d;
-  --success-bg: #e6f6ec;
-  --success-border: #a8dcb9;
-  --success-text: #1d5a34;
+  --online: #4f9c7b;
+  --offline: #5d6661;
+  --error: #e5706d;
 
-  --radius: 10px;
-  --shadow: 0 1px 2px rgb(0 0 0 / 6%);
+  --warn-bg: #1c1910;
+  --warn-border: #3d3419;
+  --warn-text: #ecd9a0;
+  --error-bg: #1e1212;
+  --error-border: #432424;
+  --error-text: #f1bdbb;
+  --success-bg: #101a15;
+  --success-border: #22392d;
+  --success-text: #b3d3c3;
+
+  --radius: 8px;
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1c1c1e;
-    --surface: #2c2c2e;
-    --surface-2: #3a3a3c;
-    --border: #3d3d40;
-    --text: #f2f2f7;
-    --muted: #9a9aa0;
-    --accent: #5b8ff0;
-
-    --online: #3fbf72;
-    --offline: #6c6c70;
-    --error: #ef6a6a;
-
-    --warn-bg: #3a3017;
-    --warn-border: #6b5520;
-    --warn-text: #f3d98c;
-    --error-bg: #3d1f1f;
-    --error-border: #6e2f2f;
-    --error-text: #f5b3b3;
-    --success-bg: #1c3325;
-    --success-border: #2f5a3e;
-    --success-text: #a6e3bb;
-
-    --shadow: none;
-  }
 }
 
 * {
@@ -239,6 +218,7 @@ p {
   color: var(--text);
   font: inherit;
   cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
 }
 
 /* Square icon-only button, same height as a text .btn (13px × 1.45 line). */
@@ -255,6 +235,7 @@ p {
 
 .btn:hover:not(:disabled) {
   background: var(--surface-2);
+  border-color: var(--border-hover);
 }
 
 .btn:disabled {
@@ -374,7 +355,6 @@ p {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: var(--shadow);
   color: inherit;
   font: inherit;
   text-align: left;
@@ -383,15 +363,16 @@ p {
 .card--new {
   border-style: dashed;
   background: transparent;
-  box-shadow: none;
 }
 
 .card--clickable {
   cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
 }
 
 .card--clickable:hover {
-  border-color: var(--accent);
+  border-color: var(--border-hover);
+  background: var(--surface-2);
 }
 
 .card__head {
@@ -455,11 +436,11 @@ p {
   flex: none;
   padding: 0 6px;
   border-radius: 4px;
-  background: var(--surface-2);
+  background: var(--well);
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.03em;
-  color: var(--text);
+  color: var(--muted);
 }
 
 /* ---- loading / empty ---- */
@@ -515,13 +496,14 @@ p {
 
 .btn--primary,
 .btn--primary:hover:not(:disabled) {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: var(--accent-ink);
 }
 
 .btn--primary:hover:not(:disabled) {
-  filter: brightness(1.08);
+  background: var(--accent-fill-hover);
+  border-color: var(--accent-fill-hover);
 }
 
 .btn--danger {
@@ -530,8 +512,9 @@ p {
 
 .btn--danger-solid,
 .btn--danger-solid:hover:not(:disabled) {
-  background: var(--error);
-  border-color: var(--error);
+  /* Darker than --error so white text stays readable. */
+  background: #dc2626;
+  border-color: #dc2626;
   color: #fff;
 }
 
@@ -588,7 +571,7 @@ code {
   border-radius: 12px;
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 24px 60px rgb(0 0 0 / 28%);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 45%);
 }
 
 .dialog--wide {
@@ -603,7 +586,7 @@ code {
 }
 
 .dialog::backdrop {
-  background: rgb(0 0 0 / 35%);
+  background: rgb(0 0 0 / 50%);
 }
 
 .dialog__header {
@@ -804,7 +787,7 @@ fieldset.plain {
   padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--surface);
+  background: var(--well);
   font-size: 11px;
   line-height: 1.5;
   word-break: break-all;
@@ -852,8 +835,8 @@ fieldset.plain {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 30%);
+  background: var(--text);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 40%);
   transition: transform 150ms ease;
 }
 

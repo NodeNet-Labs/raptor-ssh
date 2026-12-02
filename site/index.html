@@ -22,20 +22,23 @@
   --text: #0e1116;
   --text-2: #4a5160;
   --text-3: #7a8191;
-  --accent: #3b6cf6;
-  --accent-hover: #2f5de0;
-  --accent-soft: #edf2ff;
+  --accent: #2e6b53;
+  --accent-hover: #25594a;
+  --accent-soft: #f0f4f2;
+  --accent-ink: #ffffff;
   --online: #1f9d55;
   --shadow: 0 1px 2px rgb(16 24 40 / 4%), 0 12px 32px -8px rgb(16 24 40 / 12%);
   --shadow-lg: 0 2px 4px rgb(16 24 40 / 4%), 0 40px 80px -24px rgb(16 24 40 / 22%);
 
-  /* The app window always shows the app's dark theme. */
-  --win-bg: #1c1c1e;
-  --win-bar: #26272b;
-  --win-card: #2c2c2e;
-  --win-border: #3d3d40;
-  --win-text: #f2f2f7;
-  --win-muted: #9a9aa0;
+  /* The app window always shows the app's dark theme (src/styles.css). */
+  --win-bg: #0a0b0b;
+  --win-bar: #111312;
+  --win-card: #111312;
+  --win-chip: #181b19;
+  --win-well: #060707;
+  --win-border: #1d2722;
+  --win-text: #e5e7e6;
+  --win-muted: #8a908d;
 
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -44,17 +47,18 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0b0c0f;
-    --bg-soft: #111317;
-    --surface: #14161b;
-    --border: #22252d;
-    --border-strong: #2e323c;
-    --text: #eef0f4;
-    --text-2: #a9afbc;
-    --text-3: #747b8a;
-    --accent: #5b87ff;
-    --accent-hover: #7099ff;
-    --accent-soft: rgb(91 135 255 / 12%);
+    --bg: #0a0b0b;
+    --bg-soft: #0f1110;
+    --surface: #111312;
+    --border: #1b2420;
+    --border-strong: #24302a;
+    --text: #e9ece9;
+    --text-2: #a3ada8;
+    --text-3: #737e79;
+    --accent: #4f9c7b;
+    --accent-hover: #5aa886;
+    --accent-soft: rgb(79 156 123 / 8%);
+    --accent-ink: #f1f5f3;
     --online: #3fbf72;
     --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 12px 32px -8px rgb(0 0 0 / 50%);
     --shadow-lg: 0 2px 4px rgb(0 0 0 / 30%), 0 40px 90px -20px rgb(0 0 0 / 70%);
@@ -100,15 +104,18 @@ code { font-family: var(--mono); font-size: .9em; }
 }
 .btn:hover { background: var(--bg-soft); }
 .btn svg { width: 17px; height: 17px; flex: none; }
-.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+@media (prefers-color-scheme: dark) {
+  .btn-primary { background: #2f6a52; border-color: #2f6a52; }
+  .btn-primary:hover { background: #367759; border-color: #367759; }
+}
 .btn-sm { height: 36px; padding: 0 14px; font-size: 14px; border-radius: 8px; }
 .btn:focus-visible, .asset:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ---------- Hero ---------- */
 .hero {
-  padding: 104px 0 0; text-align: center;
-  background: radial-gradient(ellipse 70% 50% at 50% 0%, var(--accent-soft), transparent 70%);
+  padding: 104px 0 96px; text-align: center;
 }
 .label {
   display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px;
@@ -129,7 +136,7 @@ code { font-family: var(--mono); font-size: .9em; }
 .window {
   border-radius: 12px; overflow: hidden; text-align: left;
   background: var(--win-bg); color: var(--win-text);
-  border: 1px solid rgb(255 255 255 / 10%);
+  border: 1px solid var(--win-border);
   box-shadow: var(--shadow-lg);
   font-size: 13px;
 }
@@ -145,27 +152,27 @@ code { font-family: var(--mono); font-size: .9em; }
 .titlebar b { font-weight: 600; }
 .titlebar .muted { color: var(--win-muted); font-size: 12px; }
 .chips { display: flex; gap: 6px; margin-left: auto; }
-.chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; background: #3a3a3c; font-size: 12px; white-space: nowrap; }
-.wdot { width: 8px; height: 8px; border-radius: 50%; background: #6c6c70; flex: none; }
-.wdot.on { background: #3fbf72; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; background: var(--win-chip); font-size: 12px; white-space: nowrap; }
+.wdot { width: 8px; height: 8px; border-radius: 50%; background: #5d6661; flex: none; }
+.wdot.on { background: #4f9c7b; }
 .wbtn { padding: 4px 11px; border: 1px solid var(--win-border); border-radius: 6px; font-size: 12px; background: var(--win-card); }
 .wbtn.icon { padding: 4px 6px; display: grid; place-items: center; }
 .wbtn svg { width: 14px; height: 14px; }
 .wbody { padding: 18px 20px 22px; }
 .wsect { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--win-muted); }
-.wsect span { padding: 0 6px; border-radius: 999px; background: #3a3a3c; font-weight: 500; letter-spacing: 0; }
+.wsect span { padding: 0 6px; border-radius: 999px; background: var(--win-chip); font-weight: 500; letter-spacing: 0; }
 .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .cards + .wsect { margin-top: 20px; }
 .card {
   display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 12px 14px;
-  border: 1px solid var(--win-border); border-radius: 10px; background: var(--win-card);
+  border: 1px solid var(--win-border); border-radius: 8px; background: var(--win-card);
 }
 .card.new { border-style: dashed; background: transparent; }
 .card .h { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 14px; }
 .card .cmd { font: 12px var(--mono); }
 .card .sub { color: var(--win-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card .meta { display: flex; gap: 6px; align-items: center; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--win-border); color: var(--win-muted); font: 11px var(--mono); white-space: nowrap; overflow: hidden; }
-.badge { padding: 0 6px; border-radius: 4px; background: #3a3a3c; color: var(--win-text); font: 600 10px var(--sans); letter-spacing: .03em; }
+.badge { padding: 0 6px; border-radius: 4px; background: var(--win-well); color: var(--win-muted); font: 600 10px var(--sans); letter-spacing: .03em; }
 
 /* ---------- Sections ---------- */
 section { padding: 120px 0; }
@@ -268,7 +275,7 @@ footer .legal { flex-basis: 100%; font-size: 13px; }
   .nav-links { display: none; }
   .nav .btn { margin-left: auto; }
   section { padding: 88px 0; }
-  .hero { padding-top: 72px; }
+  .hero { padding: 72px 0 64px; }
   .features, .steps, .downloads { grid-template-columns: 1fr; }
   .titlebar .muted, .chips .chip:nth-child(2) { display: none; }
   .cards { grid-template-columns: 1fr; }
