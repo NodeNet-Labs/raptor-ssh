@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, errorMessage, onSnapshot, type Snapshot } from "./api";
+import { api, errorMessage, onRefreshStarted, onSnapshot, type Snapshot } from "./api";
 
 /** One full turn of the refresh ring (see .btn--refresh in styles.css). */
 const MIN_REFRESH_INDICATOR_MS = 1000;
@@ -10,23 +10,61 @@ function newer(current: Snapshot | null, incoming: Snapshot): Snapshot {
   return incoming;
 }
 
+/**
+ * `refreshing` follows the backend: on while any socket check runs (button,
+ * window focus, socket edits), held for at least one ring turn so fast
+ * refreshes don't flicker. Back-to-back refreshes keep it on continuously.
+ */
+function useRefreshIndicator() {
+  const [refreshing, setRefreshing] = useState(false);
+  const startedAt = useRef<number | null>(null);
+  const stopTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const begin = useCallback(() => {
+    clearTimeout(stopTimer.current);
+    startedAt.current ??= performance.now();
+    setRefreshing(true);
+  }, []);
+
+  const end = useCallback(() => {
+    if (startedAt.current === null) return;
+    const remaining = MIN_REFRESH_INDICATOR_MS - (performance.now() - startedAt.current);
+    clearTimeout(stopTimer.current);
+    stopTimer.current = setTimeout(() => {
+      startedAt.current = null;
+      setRefreshing(false);
+    }, Math.max(0, remaining));
+  }, []);
+
+  useEffect(() => () => clearTimeout(stopTimer.current), []);
+
+  return { refreshing, begin, end };
+}
+
 export function useSnapshot() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
+  const { refreshing, begin, end } = useRefreshIndicator();
 
   useEffect(() => {
     let cancelled = false;
-    let unlisten: (() => void) | undefined;
+    const unlisteners: (() => void)[] = [];
 
     (async () => {
-      // Subscribe first so the launch refresh can't slip between the two calls.
-      const stop = await onSnapshot((next) => {
-        if (!cancelled) setSnapshot(next);
-      });
-      if (cancelled) return stop();
-      unlisten = stop;
+      // Subscribe first so the launch refresh can't slip between the calls.
+      const stops = await Promise.all([
+        onRefreshStarted(() => {
+          if (!cancelled) begin();
+        }),
+        onSnapshot((next) => {
+          if (cancelled) return;
+          setSnapshot(next);
+          end();
+        }),
+      ]);
+      if (cancelled) return stops.forEach((stop) => stop());
+      unlisteners.push(...stops);
 
       const [initial, settingsWarning] = await Promise.all([
         api.getSnapshot(),
@@ -41,30 +79,25 @@ export function useSnapshot() {
 
     return () => {
       cancelled = true;
-      unlisten?.();
+      unlisteners.forEach((stop) => stop());
     };
-  }, []);
+  }, [begin, end]);
 
   const inFlight = useRef(false);
   const refresh = useCallback(async () => {
     if (inFlight.current) return;
     inFlight.current = true;
-    setRefreshing(true);
-    const started = performance.now();
+    begin(); // immediate feedback; the backend's events follow
     try {
       setSnapshot(await api.refresh());
       setError(null);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
-      // Refreshes are often near-instant; keep the indicator up long enough
-      // to read as "refreshed" rather than a flicker. Data is already applied.
-      const remaining = MIN_REFRESH_INDICATOR_MS - (performance.now() - started);
-      if (remaining > 0) await new Promise((r) => setTimeout(r, remaining));
       inFlight.current = false;
-      setRefreshing(false);
+      end();
     }
-  }, []);
+  }, [begin, end]);
 
   return {
     snapshot,

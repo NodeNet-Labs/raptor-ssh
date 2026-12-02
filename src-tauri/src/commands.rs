@@ -1,9 +1,9 @@
 //! Tauri glue: shared state, commands, and refresh triggers.
 //!
 //! Every refresh (launch, window focus, the Refresh button, socket edits)
-//! goes through [`AppState::refresh`] and ends by emitting
-//! [`SNAPSHOT_EVENT`] with the new [`Snapshot`], so the frontend needs one
-//! listener. Commands also return the snapshot directly.
+//! emits [`REFRESH_STARTED_EVENT`] when it begins checking sockets and ends by
+//! emitting [`SNAPSHOT_EVENT`] with the new [`Snapshot`]. Commands also
+//! return the snapshot directly.
 
 use std::io;
 use std::path::PathBuf;
@@ -17,6 +17,9 @@ use crate::inventory::{self, Fetched, Snapshot};
 use crate::settings::{KeyConfig, LoadStatus, Settings};
 
 pub const SNAPSHOT_EVENT: &str = "snapshot-updated";
+/// Sent when a socket check begins (not for re-merges); the next
+/// [`SNAPSHOT_EVENT`] marks its end.
+pub const REFRESH_STARTED_EVENT: &str = "refresh-started";
 
 /// Focus refreshes are skipped if the last refresh finished this recently.
 const FOCUS_DEBOUNCE: Duration = Duration::from_secs(2);
@@ -116,6 +119,7 @@ impl AppState {
 
     /// Caller must hold `refresh_lock`.
     fn fetch_and_apply(&self, app: &AppHandle) -> Snapshot {
+        let _ = app.emit(REFRESH_STARTED_EVENT, ());
         // Settings lock is released before any socket I/O.
         let targets = inventory::current_targets(&lock(&self.settings));
         let fetched = inventory::fetch_all(targets);

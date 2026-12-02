@@ -65,6 +65,8 @@ export interface Snapshot {
 }
 
 export const SNAPSHOT_EVENT = "snapshot-updated";
+/** A socket check began (any trigger); the next SNAPSHOT_EVENT ends it. */
+export const REFRESH_STARTED_EVENT = "refresh-started";
 
 export const api = {
   getSnapshot: () => invoke<Snapshot>("get_snapshot"),
@@ -86,6 +88,10 @@ export const api = {
 
 export function onSnapshot(callback: (snapshot: Snapshot) => void): Promise<UnlistenFn> {
   return listen<Snapshot>(SNAPSHOT_EVENT, (event) => callback(event.payload));
+}
+
+export function onRefreshStarted(callback: () => void): Promise<UnlistenFn> {
+  return listen(REFRESH_STARTED_EVENT, () => callback());
 }
 
 /** Commands reject with a plain string; anything else is unexpected. */
