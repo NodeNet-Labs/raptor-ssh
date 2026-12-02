@@ -3,7 +3,7 @@ import type { KeyView, Snapshot, SocketView } from "./api";
 import { KeyCard, KeyCardSkeleton } from "./components/KeyCard";
 import { IncludeDialog } from "./components/IncludeDialog";
 import { KeyDialog } from "./components/KeyDialog";
-import { SocketsDialog } from "./components/SocketsDialog";
+import { SettingsDialog } from "./components/SettingsDialog";
 import { formatTime, socketStatus } from "./format";
 import { useSnapshot } from "./useSnapshot";
 
@@ -11,7 +11,7 @@ export default function App() {
   const { snapshot, apply, refreshing, refresh, warning, dismissWarning, error, dismissError } = useSnapshot();
   /** The key whose dialog is open, as it was when opened. */
   const [openKey, setOpenKey] = useState<KeyView | null>(null);
-  const [agentsOpen, setAgentsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [includeOpen, setIncludeOpen] = useState(false);
   /** The output error the user dismissed; a different one shows again. */
   const [dismissedOutputError, setDismissedOutputError] = useState<string | null>(null);
@@ -54,8 +54,14 @@ export default function App() {
           >
             Refresh
           </button>
-          <button type="button" className="btn" onClick={() => setAgentsOpen(true)}>
-            Agents
+          <button
+            type="button"
+            className="btn btn--icon"
+            onClick={() => setSettingsOpen(true)}
+            aria-label="Settings"
+            title="Settings"
+          >
+            <GearIcon />
           </button>
         </div>
       </header>
@@ -77,7 +83,7 @@ export default function App() {
             </div>
           </section>
         ) : keys.length === 0 ? (
-          <EmptyState anyOnline={anyOnline} onOpenAgents={() => setAgentsOpen(true)} />
+          <EmptyState anyOnline={anyOnline} onOpenSettings={() => setSettingsOpen(true)} />
         ) : (
           <>
             <section className="section">
@@ -125,15 +131,15 @@ export default function App() {
           onClose={() => setOpenKey(null)}
         />
       )}
-      {agentsOpen && snapshot && (
-        <SocketsDialog
+      {settingsOpen && snapshot && (
+        <SettingsDialog
           snapshot={snapshot}
           apply={apply}
           onOpenInclude={() => setIncludeOpen(true)}
-          onClose={() => setAgentsOpen(false)}
+          onClose={() => setSettingsOpen(false)}
         />
       )}
-      {/* Rendered last so it stacks above the Agents dialog when opened from there. */}
+      {/* Rendered last so it stacks above Settings when opened from there. */}
       {includeOpen && snapshot && (
         <IncludeDialog output={snapshot.output} apply={apply} onClose={() => setIncludeOpen(false)} />
       )}
@@ -171,7 +177,7 @@ function Banner({
   );
 }
 
-function EmptyState({ anyOnline, onOpenAgents }: { anyOnline: boolean; onOpenAgents: () => void }) {
+function EmptyState({ anyOnline, onOpenSettings }: { anyOnline: boolean; onOpenSettings: () => void }) {
   return (
     <div className="empty">
       {anyOnline ? (
@@ -184,15 +190,34 @@ function EmptyState({ anyOnline, onOpenAgents }: { anyOnline: boolean; onOpenAge
           <h2>No password manager agents found</h2>
           <p className="muted">
             Turn on the SSH agent in your password manager, then refresh. Agents in other locations can be
-            added under Agents.
+            added in Settings.
           </p>
           <div>
-            <button type="button" className="btn" onClick={onOpenAgents}>
-              Open Agents
+            <button type="button" className="btn" onClick={onOpenSettings}>
+              Open Settings
             </button>
           </div>
         </>
       )}
     </div>
+  );
+}
+
+/** Gear icon (Lucide "settings", ISC license). */
+function GearIcon() {
+  return (
+    <svg
+      className="icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
   );
 }

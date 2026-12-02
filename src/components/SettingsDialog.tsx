@@ -11,7 +11,8 @@ interface Props {
   onClose: () => void;
 }
 
-export function SocketsDialog({ snapshot, apply, onOpenInclude, onClose }: Props) {
+/** Agents (sockets) and the generated ssh config. */
+export function SettingsDialog({ snapshot, apply, onOpenInclude, onClose }: Props) {
   const { output } = snapshot;
   const { busy, error, run } = useAction(apply);
   const [editing, setEditing] = useState<string | null>(null);
@@ -27,18 +28,21 @@ export function SocketsDialog({ snapshot, apply, onOpenInclude, onClose }: Props
   }
 
   return (
-    <Dialog title="Agents" onClose={onClose} closeOnBackdrop className="dialog--wide">
+    <Dialog title="Settings" onClose={onClose} closeOnBackdrop className="dialog--wide">
       <div className="dialog__body">
-        <p className="muted">
-          Agent sockets checked for SSH keys. Built-in locations are added automatically the first time they're
-          found running.
-        </p>
-
         {error && (
           <div className="alert alert--error" role="alert">
             {error}
           </div>
         )}
+
+        <div>
+          <span className="field__label">Agents</span>
+          <p className="field__hint">
+            Agent sockets checked for SSH keys. Built-in locations are added automatically the first time they're
+            found running.
+          </p>
+        </div>
 
         <ul className="socket-list">
           {snapshot.sockets.length === 0 && <li className="socket-row muted">No agents found yet.</li>}
