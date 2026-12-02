@@ -1,17 +1,38 @@
 pub mod agent;
+mod commands;
+pub mod inventory;
 pub mod settings;
 
-// Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-#[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {}! You've been greeted from Rust!", name)
-}
+use tauri::{Manager, WindowEvent};
+
+use commands::AppState;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![greet])
+        .setup(|app| {
+            app.manage(AppState::load());
+            commands::refresh_in_background(app.handle());
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::Focused(true) = event {
+                commands::on_focus(window.app_handle());
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::get_snapshot,
+            commands::get_settings_warning,
+            commands::refresh,
+            commands::add_socket,
+            commands::update_socket,
+            commands::set_socket_enabled,
+            commands::remove_socket,
+            commands::set_include_env_socket,
+            commands::configure_key,
+            commands::unconfigure_key,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
