@@ -1,10 +1,16 @@
-import type { SocketView } from "./api";
+import { useState } from "react";
+import type { KeyView, SocketView } from "./api";
 import { KeyCard, KeyCardSkeleton } from "./components/KeyCard";
-import { formatTime } from "./format";
+import { KeyDialog } from "./components/KeyDialog";
+import { SocketsDialog } from "./components/SocketsDialog";
+import { formatTime, socketStatus } from "./format";
 import { useSnapshot } from "./useSnapshot";
 
 export default function App() {
-  const { snapshot, refreshing, refresh, warning, dismissWarning, error, dismissError } = useSnapshot();
+  const { snapshot, apply, refreshing, refresh, warning, dismissWarning, error, dismissError } = useSnapshot();
+  /** The key whose dialog is open, as it was when opened. */
+  const [openKey, setOpenKey] = useState<KeyView | null>(null);
+  const [agentsOpen, setAgentsOpen] = useState(false);
 
   const loaded = snapshot?.refreshed_at != null;
   const keys = snapshot?.keys ?? [];
@@ -12,6 +18,9 @@ export default function App() {
   const unconfigured = keys.filter((k) => !k.config);
   const activeSockets = (snapshot?.sockets ?? []).filter((s) => s.status.state !== "disabled");
   const anyOnline = activeSockets.some((s) => s.status.state === "online");
+  // Keep the open dialog in sync with refreshes; fall back to the copy taken
+  // when it opened if the key has dropped out (agent went offline).
+  const liveOpenKey = openKey && keys.find((k) => k.key.fingerprint === openKey.key.fingerprint);
 
   return (
     <div className="app">
@@ -35,7 +44,7 @@ export default function App() {
           >
             Refresh
           </button>
-          <button type="button" className="btn" disabled title="Agent management comes next">
+          <button type="button" className="btn" onClick={() => setAgentsOpen(true)}>
             Agents
           </button>
         </div>
@@ -55,7 +64,7 @@ export default function App() {
             </div>
           </section>
         ) : keys.length === 0 ? (
-          <EmptyState anyOnline={anyOnline} />
+          <EmptyState anyOnline={anyOnline} onOpenAgents={() => setAgentsOpen(true)} />
         ) : (
           <>
             <section className="section">
@@ -65,7 +74,7 @@ export default function App() {
               {configured.length > 0 ? (
                 <div className="grid">
                   {configured.map((k) => (
-                    <KeyCard key={k.key.fingerprint} view={k} />
+                    <KeyCard key={k.key.fingerprint} view={k} onOpen={() => setOpenKey(k)} />
                   ))}
                 </div>
               ) : (
@@ -84,7 +93,7 @@ export default function App() {
                 </p>
                 <div className="grid">
                   {unconfigured.map((k) => (
-                    <KeyCard key={k.key.fingerprint} view={k} />
+                    <KeyCard key={k.key.fingerprint} view={k} onOpen={() => setOpenKey(k)} />
                   ))}
                 </div>
               </section>
@@ -92,20 +101,25 @@ export default function App() {
           </>
         )}
       </main>
+
+      {openKey && (
+        <KeyDialog
+          key={openKey.key.fingerprint}
+          view={liveOpenKey ?? openKey}
+          available={liveOpenKey != null}
+          apply={apply}
+          onClose={() => setOpenKey(null)}
+        />
+      )}
+      {agentsOpen && snapshot && (
+        <SocketsDialog snapshot={snapshot} apply={apply} onClose={() => setAgentsOpen(false)} />
+      )}
     </div>
   );
 }
 
 function AgentChip({ socket }: { socket: SocketView }) {
-  const { status } = socket;
-  const [dot, label] =
-    status.state === "online"
-      ? ["dot--online", `Online · ${status.keys} ${status.keys === 1 ? "key" : "keys"}`]
-      : status.state === "error"
-        ? ["dot--error", `Error: ${status.message}`]
-        : status.state === "unchecked"
-          ? ["dot--offline", "Checking…"]
-          : ["dot--offline", "Offline"];
+  const { dot, label } = socketStatus(socket.status);
 
   return (
     <li className="chip" title={`${label}\n${socket.path}`}>
@@ -134,7 +148,7 @@ function Banner({
   );
 }
 
-function EmptyState({ anyOnline }: { anyOnline: boolean }) {
+function EmptyState({ anyOnline, onOpenAgents }: { anyOnline: boolean; onOpenAgents: () => void }) {
   return (
     <div className="empty">
       {anyOnline ? (
@@ -149,6 +163,11 @@ function EmptyState({ anyOnline }: { anyOnline: boolean }) {
             Turn on the SSH agent in your password manager, then refresh. Agents in other locations can be
             added under Agents.
           </p>
+          <div>
+            <button type="button" className="btn" onClick={onOpenAgents}>
+              Open Agents
+            </button>
+          </div>
         </>
       )}
     </div>

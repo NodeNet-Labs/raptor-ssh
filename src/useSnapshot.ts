@@ -99,8 +99,12 @@ export function useSnapshot() {
     }
   }, [begin, end]);
 
+  /** Apply a snapshot returned by a command (the event carries the same one). */
+  const apply = useCallback((next: Snapshot) => setSnapshot(next), []);
+
   return {
     snapshot,
+    apply,
     refreshing,
     refresh,
     warning,
