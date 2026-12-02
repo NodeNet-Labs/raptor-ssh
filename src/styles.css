@@ -251,18 +251,59 @@ p {
   outline-offset: 2px;
 }
 
-.spinner {
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--border);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+/* Refresh: a spinning rainbow ring drawn over the border while refreshing.
+   It's a pseudo-element, so the button's size and label never change. */
+
+@property --ring-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
 }
 
-@keyframes spin {
+.btn--refresh {
+  position: relative;
+}
+
+.btn--refresh::before {
+  content: "";
+  position: absolute;
+  inset: -1px; /* sit on top of the 1px border */
+  padding: 2px; /* ring thickness */
+  border-radius: 7px;
+  background: conic-gradient(
+    from var(--ring-angle),
+    #ff5f6d,
+    #ffb347,
+    #f9e65c,
+    #4cd98a,
+    #4aa8ff,
+    #a970ff,
+    #ff5f6d
+  );
+  /* Keep only the padding area: content-box punched out of border-box. */
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 250ms ease;
+  animation: ring-spin 1s linear infinite paused;
+  pointer-events: none;
+}
+
+.btn--refresh.is-refreshing::before {
+  opacity: 1;
+  animation-play-state: running;
+}
+
+.btn--refresh.is-refreshing {
+  cursor: progress;
+}
+
+@keyframes ring-spin {
   to {
-    transform: rotate(360deg);
+    --ring-angle: 360deg;
   }
 }
 
@@ -432,8 +473,9 @@ p {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Static rainbow ring: still shows the state, without motion. */
   .skeleton,
-  .spinner {
+  .btn--refresh::before {
     animation: none;
   }
 }

@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage, onSnapshot, type Snapshot } from "./api";
+
+/** One full turn of the refresh ring (see .btn--refresh in styles.css). */
+const MIN_REFRESH_INDICATOR_MS = 1000;
 
 /** The older of two snapshots never replaces the newer one at startup. */
 function newer(current: Snapshot | null, incoming: Snapshot): Snapshot {
@@ -42,14 +45,23 @@ export function useSnapshot() {
     };
   }, []);
 
+  const inFlight = useRef(false);
   const refresh = useCallback(async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setRefreshing(true);
+    const started = performance.now();
     try {
       setSnapshot(await api.refresh());
       setError(null);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
+      // Refreshes are often near-instant; keep the indicator up long enough
+      // to read as "refreshed" rather than a flicker. Data is already applied.
+      const remaining = MIN_REFRESH_INDICATOR_MS - (performance.now() - started);
+      if (remaining > 0) await new Promise((r) => setTimeout(r, remaining));
+      inFlight.current = false;
       setRefreshing(false);
     }
   }, []);

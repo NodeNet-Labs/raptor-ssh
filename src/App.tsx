@@ -27,9 +27,13 @@ export default function App() {
           ))}
         </ul>
         <div className="topbar__actions">
-          <button type="button" className="btn" onClick={refresh} disabled={refreshing}>
-            {refreshing && <span className="spinner" aria-hidden="true" />}
-            {refreshing ? "Refreshing…" : "Refresh"}
+          <button
+            type="button"
+            className={`btn btn--refresh${refreshing ? " is-refreshing" : ""}`}
+            onClick={refresh}
+            aria-busy={refreshing}
+          >
+            Refresh
           </button>
           <button type="button" className="btn" disabled title="Agent management comes next">
             Agents
