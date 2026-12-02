@@ -87,6 +87,18 @@ code { font-family: var(--mono); font-size: .9em; }
 .nav .wrap { display: flex; align-items: center; gap: 32px; height: 60px; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: -.01em; }
 .brand svg { width: 26px; height: 26px; flex: none; }
+/* LOGO OPTIONS (temporary) */
+.logo-set { display: flex; gap: 5px; }
+.logo-compare { display: flex; flex-direction: column; gap: 32px; max-width: 1000px; margin: -40px auto 64px; text-align: left; }
+.logo-row-label { margin-bottom: 12px; font-size: 14px; font-weight: 600; }
+.logo-row-items { display: flex; flex-wrap: wrap; gap: 18px 20px; }
+.logo-compare figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.logo-compare figure > svg { width: 80px; height: 80px; }
+.logo-compare .small { display: flex; align-items: center; gap: 8px; }
+.logo-compare .small svg:first-child { width: 32px; height: 32px; }
+.logo-compare .small svg:last-child { width: 16px; height: 16px; }
+.logo-compare figcaption { font-size: 12px; font-weight: 600; color: var(--text-2); }
+/* /LOGO OPTIONS */
 .nav-links { display: flex; gap: 28px; margin-left: auto; font-size: 14px; color: var(--text-2); }
 .nav-links a:hover { color: var(--text); }
 
@@ -282,10 +294,1276 @@ footer .legal { flex-basis: 100%; font-size: 13px; }
 </head>
 <body>
 
+<!-- LOGO OPTIONS: raptors 1 (Smile) and 3 (Glide) x 24 colour treatments (A–X) + 3 Christmas versions each (x1–x3). Keep the one you pick. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <clipPath id="rx-tile"><rect width="64" height="64" rx="14"/></clipPath>
+    <radialGradient id="rx-gloss" cx=".25" cy=".12" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="rx-vignette" cx=".5" cy=".35" r=".85"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></radialGradient>
+    <filter id="rx-soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.4"/></filter>
+    <linearGradient id="rx-hat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5a6a"/><stop offset="1" stop-color="#b30f2e"/></linearGradient>
+    <linearGradient id="rx-fur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e3e8f2"/></linearGradient>
+    <linearGradient id="rx-antler" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c7834a"/><stop offset="1" stop-color="#7a4318"/></linearGradient>
+    <radialGradient id="rx-nose" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#ff8a8a"/><stop offset=".55" stop-color="#ef1c2c"/><stop offset="1" stop-color="#9b0a18"/></radialGradient>
+    <filter id="rx-glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="1.6"/></filter>
+    <filter id="rx-acc" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1"/><feOffset dy="1.1" result="b"/>
+      <feFlood flood-color="#000" flood-opacity=".28"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-0" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#ff8a5b"/><stop offset="0.50" stop-color="#ff4fa3"/><stop offset="1.00" stop-color="#7c5cff"/></linearGradient>
+    <linearGradient id="rx-hd-0" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#ffe3f1"/></linearGradient>
+    <linearGradient id="rx-eye-0" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a1468"/><stop offset="1" stop-color="#7b3fe4"/></linearGradient>
+    <linearGradient id="rx-shade-0" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#7b3fe4" stop-opacity="0"/><stop offset="1" stop-color="#7b3fe4" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-0" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#5a1a6e" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-1" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#2fd4f0"/><stop offset="0.50" stop-color="#3b82f6"/><stop offset="1.00" stop-color="#5b3df5"/></linearGradient>
+    <linearGradient id="rx-hd-1" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#e2ecff"/></linearGradient>
+    <linearGradient id="rx-eye-1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0c2466"/><stop offset="1" stop-color="#2f5fe0"/></linearGradient>
+    <linearGradient id="rx-shade-1" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#2f5fe0" stop-opacity="0"/><stop offset="1" stop-color="#2f5fe0" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-1" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#13245e" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-2" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#5a8bff"/><stop offset="0.50" stop-color="#3b6cf6"/><stop offset="1.00" stop-color="#6a4cff"/></linearGradient>
+    <linearGradient id="rx-hd-2" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#e7e8ff"/></linearGradient>
+    <linearGradient id="rx-eye-2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#151a63"/><stop offset="1" stop-color="#4048e0"/></linearGradient>
+    <linearGradient id="rx-shade-2" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#4048e0" stop-opacity="0"/><stop offset="1" stop-color="#4048e0" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-2" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#1a1f6e" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-3" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#4be0a4"/><stop offset="0.50" stop-color="#14b8c8"/><stop offset="1.00" stop-color="#3b7cf6"/></linearGradient>
+    <linearGradient id="rx-hd-3" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#ddf7f1"/></linearGradient>
+    <linearGradient id="rx-eye-3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#06413a"/><stop offset="1" stop-color="#0f7f8f"/></linearGradient>
+    <linearGradient id="rx-shade-3" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#0f7f8f" stop-opacity="0"/><stop offset="1" stop-color="#0f7f8f" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-3" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#0b3d4a" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-4" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#ffc53d"/><stop offset="0.50" stop-color="#ff7a2f"/><stop offset="1.00" stop-color="#e8265a"/></linearGradient>
+    <linearGradient id="rx-hd-4" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#fff0e3"/></linearGradient>
+    <linearGradient id="rx-eye-4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6b1a0e"/><stop offset="1" stop-color="#c0283f"/></linearGradient>
+    <linearGradient id="rx-shade-4" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#c0283f" stop-opacity="0"/><stop offset="1" stop-color="#c0283f" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-4" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#6b1424" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-5" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#ff9ad1"/><stop offset="0.50" stop-color="#b49bff"/><stop offset="1.00" stop-color="#6cb4ff"/></linearGradient>
+    <linearGradient id="rx-hd-5" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#f1ebff"/></linearGradient>
+    <linearGradient id="rx-eye-5" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3d1a7a"/><stop offset="1" stop-color="#7a55e6"/></linearGradient>
+    <linearGradient id="rx-shade-5" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#7a55e6" stop-opacity="0"/><stop offset="1" stop-color="#7a55e6" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-5" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#4a2a8a" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-6" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#262a40"/><stop offset="0.50" stop-color="#141726"/><stop offset="1.00" stop-color="#0b0c14"/></linearGradient>
+    <linearGradient id="rx-hd-6" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#c3a6ff"/><stop offset="1" stop-color="#5b6dff"/></linearGradient>
+    <linearGradient id="rx-eye-6" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b0c14"/><stop offset="1" stop-color="#1c1f33"/></linearGradient>
+    <linearGradient id="rx-shade-6" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#1c1f33" stop-opacity="0"/><stop offset="1" stop-color="#1c1f33" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-6" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#000000" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-7" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#ffffff"/><stop offset="0.50" stop-color="#f1f3fb"/><stop offset="1.00" stop-color="#e3e8f7"/></linearGradient>
+    <linearGradient id="rx-hd-7" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#7d8cff"/><stop offset="1" stop-color="#4b5df2"/></linearGradient>
+    <linearGradient id="rx-eye-7" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#141850"/><stop offset="1" stop-color="#2c37b8"/></linearGradient>
+    <linearGradient id="rx-shade-7" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#2c37b8" stop-opacity="0"/><stop offset="1" stop-color="#2c37b8" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-7" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#3644a8" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-8" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#5eead4"/><stop offset="0.50" stop-color="#14b8a6"/><stop offset="1.00" stop-color="#0e7490"/></linearGradient>
+    <linearGradient id="rx-hd-8" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#dcf7f3"/></linearGradient>
+    <linearGradient id="rx-eye-8" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#064e4b"/><stop offset="1" stop-color="#0f766e"/></linearGradient>
+    <linearGradient id="rx-shade-8" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#0f766e" stop-opacity="0"/><stop offset="1" stop-color="#0f766e" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-8" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#083b44" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-9" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#c084fc"/><stop offset="0.50" stop-color="#8b5cf6"/><stop offset="1.00" stop-color="#4c1d95"/></linearGradient>
+    <linearGradient id="rx-hd-9" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#efe6ff"/></linearGradient>
+    <linearGradient id="rx-eye-9" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2e1065"/><stop offset="1" stop-color="#6d28d9"/></linearGradient>
+    <linearGradient id="rx-shade-9" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#6d28d9" stop-opacity="0"/><stop offset="1" stop-color="#6d28d9" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-9" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#2e1065" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-10" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#ffd3a5"/><stop offset="0.50" stop-color="#ff9a8b"/><stop offset="1.00" stop-color="#ff6a88"/></linearGradient>
+    <linearGradient id="rx-hd-10" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#fff0ea"/></linearGradient>
+    <linearGradient id="rx-eye-10" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7a1f3d"/><stop offset="1" stop-color="#d6456b"/></linearGradient>
+    <linearGradient id="rx-shade-10" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#d6456b" stop-opacity="0"/><stop offset="1" stop-color="#d6456b" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-10" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#7a2340" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-11" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#d9f99d"/><stop offset="0.50" stop-color="#84cc16"/><stop offset="1.00" stop-color="#15803d"/></linearGradient>
+    <linearGradient id="rx-hd-11" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#effbe0"/></linearGradient>
+    <linearGradient id="rx-eye-11" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14532d"/><stop offset="1" stop-color="#3f8a1c"/></linearGradient>
+    <linearGradient id="rx-shade-11" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#3f8a1c" stop-opacity="0"/><stop offset="1" stop-color="#3f8a1c" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-11" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#1f4d17" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-12" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#bae6fd"/><stop offset="0.50" stop-color="#38bdf8"/><stop offset="1.00" stop-color="#0369a1"/></linearGradient>
+    <linearGradient id="rx-hd-12" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#e3f4ff"/></linearGradient>
+    <linearGradient id="rx-eye-12" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0c3a66"/><stop offset="1" stop-color="#0284c7"/></linearGradient>
+    <linearGradient id="rx-shade-12" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#0284c7" stop-opacity="0"/><stop offset="1" stop-color="#0284c7" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-12" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#0b3a5e" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-13" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#f5b5c8"/><stop offset="0.50" stop-color="#e8899b"/><stop offset="1.00" stop-color="#d9a066"/></linearGradient>
+    <linearGradient id="rx-hd-13" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#fff3ea"/></linearGradient>
+    <linearGradient id="rx-eye-13" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6b2a3a"/><stop offset="1" stop-color="#b4566e"/></linearGradient>
+    <linearGradient id="rx-shade-13" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#b4566e" stop-opacity="0"/><stop offset="1" stop-color="#b4566e" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-13" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#7a3b45" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-14" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#fb7185"/><stop offset="0.50" stop-color="#e11d48"/><stop offset="1.00" stop-color="#7e1d6b"/></linearGradient>
+    <linearGradient id="rx-hd-14" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#ffe7ec"/></linearGradient>
+    <linearGradient id="rx-eye-14" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5c0a24"/><stop offset="1" stop-color="#be123c"/></linearGradient>
+    <linearGradient id="rx-shade-14" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#be123c" stop-opacity="0"/><stop offset="1" stop-color="#be123c" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-14" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#4c0519" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-15" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#a7f3d0"/><stop offset="0.50" stop-color="#34d399"/><stop offset="1.00" stop-color="#059669"/></linearGradient>
+    <linearGradient id="rx-hd-15" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#e8fbf3"/></linearGradient>
+    <linearGradient id="rx-eye-15" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#064e3b"/><stop offset="1" stop-color="#059669"/></linearGradient>
+    <linearGradient id="rx-shade-15" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#059669" stop-opacity="0"/><stop offset="1" stop-color="#059669" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-15" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#065f46" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-16" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#d8b4fe"/><stop offset="0.50" stop-color="#a78bfa"/><stop offset="1.00" stop-color="#818cf8"/></linearGradient>
+    <linearGradient id="rx-hd-16" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#f3efff"/></linearGradient>
+    <linearGradient id="rx-eye-16" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b2a85"/><stop offset="1" stop-color="#6d5bd8"/></linearGradient>
+    <linearGradient id="rx-shade-16" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#6d5bd8" stop-opacity="0"/><stop offset="1" stop-color="#6d5bd8" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-16" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#4338ca" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-17" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#ff4ecd"/><stop offset="0.50" stop-color="#8b5cf6"/><stop offset="1.00" stop-color="#22d3ee"/></linearGradient>
+    <linearGradient id="rx-hd-17" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#f3e8ff"/></linearGradient>
+    <linearGradient id="rx-eye-17" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a0f5c"/><stop offset="1" stop-color="#7c3aed"/></linearGradient>
+    <linearGradient id="rx-shade-17" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#7c3aed" stop-opacity="0"/><stop offset="1" stop-color="#7c3aed" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-17" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#3b0764" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-18" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#fff1a8"/><stop offset="0.50" stop-color="#f5c542"/><stop offset="1.00" stop-color="#c98a12"/></linearGradient>
+    <linearGradient id="rx-hd-18" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#fff6d6"/></linearGradient>
+    <linearGradient id="rx-eye-18" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5c3a05"/><stop offset="1" stop-color="#a66a0a"/></linearGradient>
+    <linearGradient id="rx-shade-18" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#a66a0a" stop-opacity="0"/><stop offset="1" stop-color="#a66a0a" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-18" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#6b4a0a" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-19" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#3b1d6e"/><stop offset="0.50" stop-color="#1e1b4b"/><stop offset="1.00" stop-color="#0b0820"/></linearGradient>
+    <linearGradient id="rx-hd-19" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#f0abfc"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient>
+    <linearGradient id="rx-eye-19" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b0820"/><stop offset="1" stop-color="#1e1b4b"/></linearGradient>
+    <linearGradient id="rx-shade-19" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#1e1b4b" stop-opacity="0"/><stop offset="1" stop-color="#1e1b4b" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-19" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#000000" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-20" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#1f3d33"/><stop offset="0.50" stop-color="#12261f"/><stop offset="1.00" stop-color="#08130f"/></linearGradient>
+    <linearGradient id="rx-hd-20" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#a7f3d0"/><stop offset="1" stop-color="#34d399"/></linearGradient>
+    <linearGradient id="rx-eye-20" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#052e1f"/><stop offset="1" stop-color="#0b3b2a"/></linearGradient>
+    <linearGradient id="rx-shade-20" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#0b3b2a" stop-opacity="0"/><stop offset="1" stop-color="#0b3b2a" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-20" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#000000" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-21" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#2a2d36"/><stop offset="0.50" stop-color="#16181e"/><stop offset="1.00" stop-color="#0a0b0e"/></linearGradient>
+    <linearGradient id="rx-hd-21" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#d9dde8"/></linearGradient>
+    <linearGradient id="rx-eye-21" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a0b0e"/><stop offset="1" stop-color="#2a2d36"/></linearGradient>
+    <linearGradient id="rx-shade-21" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#2a2d36" stop-opacity="0"/><stop offset="1" stop-color="#2a2d36" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-21" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#000000" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-22" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#f4f5f7"/><stop offset="0.50" stop-color="#d7dbe2"/><stop offset="1.00" stop-color="#aab1bd"/></linearGradient>
+    <linearGradient id="rx-hd-22" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#6b7485"/><stop offset="1" stop-color="#363c48"/></linearGradient>
+    <linearGradient id="rx-eye-22" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef0f4"/><stop offset="1" stop-color="#c9cfda"/></linearGradient>
+    <linearGradient id="rx-shade-22" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#c9cfda" stop-opacity="0"/><stop offset="1" stop-color="#c9cfda" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-22" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#2a2f3a" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-23" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#ffffff"/><stop offset="0.50" stop-color="#eaf6ff"/><stop offset="1.00" stop-color="#cfe8fb"/></linearGradient>
+    <linearGradient id="rx-hd-23" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#67e8f9"/><stop offset="1" stop-color="#3b82f6"/></linearGradient>
+    <linearGradient id="rx-eye-23" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b2a5b"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient>
+    <linearGradient id="rx-shade-23" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#1d4ed8" stop-opacity="0"/><stop offset="1" stop-color="#1d4ed8" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-23" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#1e3a8a" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-100" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#ff6b6b"/><stop offset="0.50" stop-color="#e11d48"/><stop offset="1.00" stop-color="#8f1236"/></linearGradient>
+    <linearGradient id="rx-hd-100" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#ffe4ea"/></linearGradient>
+    <linearGradient id="rx-eye-100" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5c0a24"/><stop offset="1" stop-color="#be123c"/></linearGradient>
+    <linearGradient id="rx-shade-100" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#be123c" stop-opacity="0"/><stop offset="1" stop-color="#be123c" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-100" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#4c0519" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-101" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#4ade80"/><stop offset="0.50" stop-color="#16a34a"/><stop offset="1.00" stop-color="#14532d"/></linearGradient>
+    <linearGradient id="rx-hd-101" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#e7f8ec"/></linearGradient>
+    <linearGradient id="rx-eye-101" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#052e16"/><stop offset="1" stop-color="#166534"/></linearGradient>
+    <linearGradient id="rx-shade-101" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#166534" stop-opacity="0"/><stop offset="1" stop-color="#166534" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-101" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#052e16" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="rx-tile-102" x1="0" y1="0" x2="1" y2="1"><stop offset="0.00" stop-color="#1e3a8a"/><stop offset="0.50" stop-color="#172554"/><stop offset="1.00" stop-color="#0b1033"/></linearGradient>
+    <linearGradient id="rx-hd-102" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#e0f2fe"/><stop offset="1" stop-color="#93c5fd"/></linearGradient>
+    <linearGradient id="rx-eye-102" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1033"/><stop offset="1" stop-color="#1e3a8a"/></linearGradient>
+    <linearGradient id="rx-shade-102" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#1e3a8a" stop-opacity="0"/><stop offset="1" stop-color="#1e3a8a" stop-opacity=".3"/></linearGradient>
+    <filter id="rx-sh-102" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="1.8" result="b"/>
+      <feFlood flood-color="#000000" flood-opacity=".45"/><feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <path id="rx1-head" d="M20 16 C25 11.5 32 10 38 11.5 C43 12.8 46.5 15.4 51 16.8 C55.4 18.2 59.6 19.6 59.6 23.8 C59.6 27.4 56.6 28.8 52.8 29.4 C54.2 31 53.4 34.6 49.4 36.4 C43 39.2 36 41.8 28 42.4 C24 42.8 20.6 42.6 18 41.6 C14.4 42.6 10 42.4 6.2 40.8 C4.6 40.1 4.8 38.4 6.6 38.2 C9.4 37.9 12.4 36.6 14.2 34.8 C10.6 34.2 6.2 32.4 3.2 29.8 C1.9 28.7 2.6 27 4.4 27.2 C7.8 27.6 11.4 27 14.2 25.6 C11.6 23.4 8.6 20 7.6 16.6 C7.1 14.9 8.6 13.9 10.2 14.8 C13.2 16.4 16.8 17 20 16 Z"/>
+    <clipPath id="rx1-clip"><use href="#rx1-head"/></clipPath>
+    <path id="rx3-head" d="M20 16 C25 11.5 32 10 38 11.5 C43 12.8 46.5 15.4 51 16.8 C55.4 18.2 59.6 19.6 59.6 23.8 C59.6 27.4 56.6 28.8 52.8 29.4 C54.2 31 53.4 34.6 49.4 36.4 C43 39.2 36 41.8 28 42.4 C24 42.8 20.6 42.6 18 41.6 C14 43.2 8.6 43.4 3.4 41.8 C1.6 41.2 1.8 39.2 3.8 39 C7.6 38.6 11.6 37 14.2 34.8 C9.6 34.4 4.4 32.8 0.6 30 C-0.8 28.9 -0.1 27 1.9 27.1 C6.4 27.4 10.8 26.8 14.2 25.6 C11 23.2 7.2 19.4 5.4 15.4 C4.6 13.6 6.2 12.4 8 13.4 C11.8 15.6 16 16.8 20 16 Z"/>
+    <clipPath id="rx3-clip"><use href="#rx3-head"/></clipPath>
+  </defs>
+  <symbol id="logo-1a" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-0)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-0)" filter="url(#rx-sh-0)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-0)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-0)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-0)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1b" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-1)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-1)" filter="url(#rx-sh-1)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-1)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-1)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-1)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1c" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-2)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-2)" filter="url(#rx-sh-2)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-2)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-2)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-2)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1d" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-3)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-3)" filter="url(#rx-sh-3)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-3)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-3)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-3)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1e" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-4)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-4)" filter="url(#rx-sh-4)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-4)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-4)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-4)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1f" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-5)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-5)" filter="url(#rx-sh-5)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-5)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-5)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-5)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1g" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-6)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-6)" filter="url(#rx-sh-6)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-6)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".35" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-6)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-6)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1h" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-7)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-7)" filter="url(#rx-sh-7)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-7)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".35" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-7)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-7)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#000" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1i" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-8)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-8)" filter="url(#rx-sh-8)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-8)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-8)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-8)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1j" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-9)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-9)" filter="url(#rx-sh-9)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-9)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-9)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-9)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1k" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-10)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-10)" filter="url(#rx-sh-10)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-10)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-10)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-10)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1l" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-11)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-11)" filter="url(#rx-sh-11)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-11)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-11)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-11)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1m" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-12)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-12)" filter="url(#rx-sh-12)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-12)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-12)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-12)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1n" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-13)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-13)" filter="url(#rx-sh-13)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-13)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-13)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-13)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1o" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-14)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-14)" filter="url(#rx-sh-14)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-14)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-14)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-14)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1p" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-15)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-15)" filter="url(#rx-sh-15)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-15)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-15)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-15)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1q" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-16)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-16)" filter="url(#rx-sh-16)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-16)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-16)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-16)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1r" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-17)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-17)" filter="url(#rx-sh-17)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-17)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-17)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-17)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1s" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-18)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-18)" filter="url(#rx-sh-18)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-18)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-18)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-18)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1t" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-19)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-19)" filter="url(#rx-sh-19)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-19)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".35" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-19)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-19)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1u" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-20)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-20)" filter="url(#rx-sh-20)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-20)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".35" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-20)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-20)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1v" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-21)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-21)" filter="url(#rx-sh-21)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-21)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-21)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-21)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1w" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-22)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-22)" filter="url(#rx-sh-22)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-22)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".35" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-22)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-22)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#000" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1x" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-23)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-23)" filter="url(#rx-sh-23)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-23)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".35" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-23)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-23)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#000" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3a" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-0)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-0)" filter="url(#rx-sh-0)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-0)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-0)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-0)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3b" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-1)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-1)" filter="url(#rx-sh-1)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-1)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-1)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-1)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3c" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-2)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-2)" filter="url(#rx-sh-2)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-2)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-2)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-2)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3d" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-3)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-3)" filter="url(#rx-sh-3)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-3)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-3)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-3)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3e" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-4)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-4)" filter="url(#rx-sh-4)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-4)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-4)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-4)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3f" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-5)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-5)" filter="url(#rx-sh-5)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-5)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-5)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-5)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3g" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-6)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-6)" filter="url(#rx-sh-6)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-6)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".35" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-6)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-6)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3h" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-7)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-7)" filter="url(#rx-sh-7)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-7)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".35" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-7)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-7)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#000" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3i" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-8)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-8)" filter="url(#rx-sh-8)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-8)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-8)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-8)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3j" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-9)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-9)" filter="url(#rx-sh-9)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-9)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-9)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-9)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3k" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-10)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-10)" filter="url(#rx-sh-10)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-10)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-10)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-10)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3l" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-11)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-11)" filter="url(#rx-sh-11)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-11)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-11)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-11)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3m" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-12)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-12)" filter="url(#rx-sh-12)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-12)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-12)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-12)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3n" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-13)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-13)" filter="url(#rx-sh-13)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-13)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-13)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-13)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3o" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-14)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-14)" filter="url(#rx-sh-14)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-14)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-14)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-14)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3p" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-15)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-15)" filter="url(#rx-sh-15)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-15)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-15)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-15)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3q" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-16)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-16)" filter="url(#rx-sh-16)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-16)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-16)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-16)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3r" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-17)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-17)" filter="url(#rx-sh-17)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-17)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-17)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-17)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3s" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-18)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-18)" filter="url(#rx-sh-18)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-18)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-18)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-18)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3t" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-19)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-19)" filter="url(#rx-sh-19)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-19)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".35" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-19)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-19)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3u" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-20)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-20)" filter="url(#rx-sh-20)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-20)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".35" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-20)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-20)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3v" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-21)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-21)" filter="url(#rx-sh-21)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-21)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-21)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-21)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3w" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-22)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-22)" filter="url(#rx-sh-22)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-22)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".35" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-22)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-22)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#000" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3x" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-23)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-23)" filter="url(#rx-sh-23)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-23)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".35" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-23)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-23)" stroke-width="2" stroke-linecap="round"/>
+        
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#000" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1x1" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-100)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      <circle cx="8" cy="9" r="0.9" fill="#fff" opacity="0.55"/><circle cx="17" cy="5" r="0.6" fill="#fff" opacity="0.45"/><circle cx="52" cy="8" r="0.8" fill="#fff" opacity="0.5"/><circle cx="58" cy="15" r="0.6" fill="#fff" opacity="0.4"/><circle cx="6" cy="52" r="0.7" fill="#fff" opacity="0.45"/><circle cx="55" cy="54" r="0.9" fill="#fff" opacity="0.5"/><circle cx="46" cy="58" r="0.6" fill="#fff" opacity="0.4"/>
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-100)" filter="url(#rx-sh-100)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-100)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-100)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-100)" stroke-width="2" stroke-linecap="round"/>
+        <g filter="url(#rx-acc)">
+      <path fill="url(#rx-hat)" d="M31 4.2 C25.4 3.2 18.4 4.4 13.8 8.6 C16.6 10.4 20.8 10.6 24.6 9.2 C26.4 8.6 28 7 31 4.2 Z"/>
+      <path fill="url(#rx-hat)" d="M22.8 14.2 C22.4 9.6 25.6 5.2 31 4.2 C35.4 3.4 39.2 5.6 40.6 9.6 L41.8 13 Z"/>
+      <path d="M21.6 14.6 C27 12.2 35 11.6 42.8 13.2" fill="none" stroke="url(#rx-fur)" stroke-width="3.8" stroke-linecap="round"/>
+      <circle cx="13.4" cy="9" r="2.9" fill="url(#rx-fur)"/>
+    </g>
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1x2" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-101)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        <g fill="none" stroke="url(#rx-antler)" stroke-width="3" stroke-linecap="round" filter="url(#rx-acc)">
+      <path d="M23.4 13.4 C21.4 9.2 19 6.2 15.6 3.4" opacity=".85"/><path d="M19.8 8.2 C18.4 5.6 18.4 3.2 19.2 1.2" opacity=".85"/>
+      <path d="M29.8 11.8 C28.8 7.6 27.4 4.4 24.8 1"/><path d="M27.6 5.8 C30.2 4.8 32 2.8 32.8 0.6"/>
+    </g>
+        <use href="#rx1-head" fill="url(#rx-hd-101)" filter="url(#rx-sh-101)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-101)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-101)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-101)" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="58.2" cy="22.6" r="3.6" fill="#ff3b4a" opacity=".55" filter="url(#rx-glow)"/>
+    <circle cx="58.2" cy="22.6" r="2.6" fill="url(#rx-nose)"/>
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-1x3" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-102)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      <circle cx="8" cy="9" r="0.9" fill="#fff" opacity="0.55"/><circle cx="17" cy="5" r="0.6" fill="#fff" opacity="0.45"/><circle cx="52" cy="8" r="0.8" fill="#fff" opacity="0.5"/><circle cx="58" cy="15" r="0.6" fill="#fff" opacity="0.4"/><circle cx="6" cy="52" r="0.7" fill="#fff" opacity="0.45"/><circle cx="55" cy="54" r="0.9" fill="#fff" opacity="0.5"/><circle cx="46" cy="58" r="0.6" fill="#fff" opacity="0.4"/><circle cx="12" cy="17" r="1.1" fill="#fff" opacity="0.7"/><circle cx="28" cy="4" r="0.9" fill="#fff" opacity="0.6"/><circle cx="40" cy="6" r="1.2" fill="#fff" opacity="0.75"/><circle cx="60" cy="30" r="1" fill="#fff" opacity="0.6"/><circle cx="4" cy="30" r="0.9" fill="#fff" opacity="0.55"/><circle cx="14" cy="58" r="1.1" fill="#fff" opacity="0.7"/><circle cx="30" cy="59" r="0.8" fill="#fff" opacity="0.55"/><circle cx="59" cy="44" r="1.2" fill="#fff" opacity="0.7"/><circle cx="22" cy="51" r="0.6" fill="#fff" opacity="0.5"/><circle cx="49" cy="47" r="0.7" fill="#fff" opacity="0.5"/>
+      <g transform="translate(32 32.6) scale(0.884) rotate(0) translate(-30.75 -26.40)">
+        
+        <use href="#rx1-head" fill="url(#rx-hd-102)" filter="url(#rx-sh-102)"/>
+        <g clip-path="url(#rx1-clip)">
+          <use href="#rx1-head" fill="url(#rx-shade-102)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".35" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-102)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-102)" stroke-width="2" stroke-linecap="round"/>
+        <path filter="url(#rx-acc)" fill="url(#rx-fur)" d="M20.4 15.8 C24.6 10.8 32 9.2 38.2 10.8 C42.2 11.8 45.8 13.8 48.8 15.6
+      C47 17 45 16.6 43.4 15.8 C41.8 17.2 39.4 17.2 37.8 15.9 C36 17.4 33.2 17.2 31.8 15.7 C29.8 17 27.2 16.8 26 15.3
+      C24.2 16.6 21.8 16.6 20.4 15.8 Z"/>
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3x1" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-100)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      <circle cx="8" cy="9" r="0.9" fill="#fff" opacity="0.55"/><circle cx="17" cy="5" r="0.6" fill="#fff" opacity="0.45"/><circle cx="52" cy="8" r="0.8" fill="#fff" opacity="0.5"/><circle cx="58" cy="15" r="0.6" fill="#fff" opacity="0.4"/><circle cx="6" cy="52" r="0.7" fill="#fff" opacity="0.45"/><circle cx="55" cy="54" r="0.9" fill="#fff" opacity="0.5"/><circle cx="46" cy="58" r="0.6" fill="#fff" opacity="0.4"/>
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-100)" filter="url(#rx-sh-100)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-100)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-100)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-100)" stroke-width="2" stroke-linecap="round"/>
+        <g filter="url(#rx-acc)">
+      <path fill="url(#rx-hat)" d="M31 4.2 C25.4 3.2 18.4 4.4 13.8 8.6 C16.6 10.4 20.8 10.6 24.6 9.2 C26.4 8.6 28 7 31 4.2 Z"/>
+      <path fill="url(#rx-hat)" d="M22.8 14.2 C22.4 9.6 25.6 5.2 31 4.2 C35.4 3.4 39.2 5.6 40.6 9.6 L41.8 13 Z"/>
+      <path d="M21.6 14.6 C27 12.2 35 11.6 42.8 13.2" fill="none" stroke="url(#rx-fur)" stroke-width="3.8" stroke-linecap="round"/>
+      <circle cx="13.4" cy="9" r="2.9" fill="url(#rx-fur)"/>
+    </g>
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3x2" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-101)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        <g fill="none" stroke="url(#rx-antler)" stroke-width="3" stroke-linecap="round" filter="url(#rx-acc)">
+      <path d="M23.4 13.4 C21.4 9.2 19 6.2 15.6 3.4" opacity=".85"/><path d="M19.8 8.2 C18.4 5.6 18.4 3.2 19.2 1.2" opacity=".85"/>
+      <path d="M29.8 11.8 C28.8 7.6 27.4 4.4 24.8 1"/><path d="M27.6 5.8 C30.2 4.8 32 2.8 32.8 0.6"/>
+    </g>
+        <use href="#rx3-head" fill="url(#rx-hd-101)" filter="url(#rx-sh-101)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-101)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".75" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-101)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-101)" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="58.2" cy="22.6" r="3.6" fill="#ff3b4a" opacity=".55" filter="url(#rx-glow)"/>
+    <circle cx="58.2" cy="22.6" r="2.6" fill="url(#rx-nose)"/>
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+  <symbol id="logo-3x3" viewBox="0 0 64 64"><g clip-path="url(#rx-tile)">
+      <rect width="64" height="64" fill="url(#rx-tile-102)"/>
+      <rect width="64" height="64" fill="url(#rx-gloss)"/>
+      <rect width="64" height="64" fill="url(#rx-vignette)"/>
+      <circle cx="8" cy="9" r="0.9" fill="#fff" opacity="0.55"/><circle cx="17" cy="5" r="0.6" fill="#fff" opacity="0.45"/><circle cx="52" cy="8" r="0.8" fill="#fff" opacity="0.5"/><circle cx="58" cy="15" r="0.6" fill="#fff" opacity="0.4"/><circle cx="6" cy="52" r="0.7" fill="#fff" opacity="0.45"/><circle cx="55" cy="54" r="0.9" fill="#fff" opacity="0.5"/><circle cx="46" cy="58" r="0.6" fill="#fff" opacity="0.4"/><circle cx="12" cy="17" r="1.1" fill="#fff" opacity="0.7"/><circle cx="28" cy="4" r="0.9" fill="#fff" opacity="0.6"/><circle cx="40" cy="6" r="1.2" fill="#fff" opacity="0.75"/><circle cx="60" cy="30" r="1" fill="#fff" opacity="0.6"/><circle cx="4" cy="30" r="0.9" fill="#fff" opacity="0.55"/><circle cx="14" cy="58" r="1.1" fill="#fff" opacity="0.7"/><circle cx="30" cy="59" r="0.8" fill="#fff" opacity="0.55"/><circle cx="59" cy="44" r="1.2" fill="#fff" opacity="0.7"/><circle cx="22" cy="51" r="0.6" fill="#fff" opacity="0.5"/><circle cx="49" cy="47" r="0.7" fill="#fff" opacity="0.5"/>
+      <g transform="translate(32 32.6) scale(0.844) rotate(-14) translate(-29.40 -26.70)">
+        
+        <use href="#rx3-head" fill="url(#rx-hd-102)" filter="url(#rx-sh-102)"/>
+        <g clip-path="url(#rx3-clip)">
+          <use href="#rx3-head" fill="url(#rx-shade-102)"/>
+          <ellipse cx="38" cy="14.5" rx="13" ry="3.6" fill="#fff" opacity=".35" filter="url(#rx-soft)"/>
+        </g>
+        <path d="M27.6 20.6 C30 18.2 34.4 17.4 37.6 18.6 C36.8 21.6 33.6 23.8 30.4 23.6 C28.6 23.5 27.6 22.4 27.6 20.6 Z" fill="url(#rx-eye-102)"/>
+        <path d="M57 28.6 C51.4 31.2 44.6 32.4 38.4 31.8 C37 31.7 36 31.1 35.4 30.2" fill="none" stroke="url(#rx-eye-102)" stroke-width="2" stroke-linecap="round"/>
+        <path filter="url(#rx-acc)" fill="url(#rx-fur)" d="M20.4 15.8 C24.6 10.8 32 9.2 38.2 10.8 C42.2 11.8 45.8 13.8 48.8 15.6
+      C47 17 45 16.6 43.4 15.8 C41.8 17.2 39.4 17.2 37.8 15.9 C36 17.4 33.2 17.2 31.8 15.7 C29.8 17 27.2 16.8 26 15.3
+      C24.2 16.6 21.8 16.6 20.4 15.8 Z"/>
+      </g>
+    </g>
+    <rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#fff" stroke-opacity=".14"/></symbol>
+</svg>
+
+
 <header class="nav">
   <div class="wrap">
     <a class="brand" href="#top" aria-label="Raptor SSH home">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/><path d="M10 11l5 5-5 5M17 22h6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <!-- LOGO OPTIONS: keep one -->
+      <span class="logo-set">
+        <svg aria-hidden="true"><use href="#logo-1a"/></svg>
+        <svg aria-hidden="true"><use href="#logo-3a"/></svg>
+      </span>
       Raptor SSH
     </a>
     <nav class="nav-links" aria-label="Sections">
@@ -306,6 +1584,75 @@ footer .legal { flex-basis: 100%; font-size: 13px; }
 <!-- Hero -->
 <section class="hero">
   <div class="wrap">
+    <!-- LOGO OPTIONS (temporary): remove this block after picking -->
+    <div class="logo-compare" aria-label="Logo options">
+      <div class="logo-row">
+        <p class="logo-row-label">Raptor 1 · Smile</p>
+        <div class="logo-row-items">
+        <figure><svg aria-hidden="true"><use href="#logo-1a"/></svg><div class="small"><svg><use href="#logo-1a"/></svg><svg><use href="#logo-1a"/></svg></div><figcaption>1A · Sunset</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1b"/></svg><div class="small"><svg><use href="#logo-1b"/></svg><svg><use href="#logo-1b"/></svg></div><figcaption>1B · Ocean</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1c"/></svg><div class="small"><svg><use href="#logo-1c"/></svg><svg><use href="#logo-1c"/></svg></div><figcaption>1C · Brand</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1d"/></svg><div class="small"><svg><use href="#logo-1d"/></svg><svg><use href="#logo-1d"/></svg></div><figcaption>1D · Aurora</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1e"/></svg><div class="small"><svg><use href="#logo-1e"/></svg><svg><use href="#logo-1e"/></svg></div><figcaption>1E · Ember</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1f"/></svg><div class="small"><svg><use href="#logo-1f"/></svg><svg><use href="#logo-1f"/></svg></div><figcaption>1F · Candy</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1g"/></svg><div class="small"><svg><use href="#logo-1g"/></svg><svg><use href="#logo-1g"/></svg></div><figcaption>1G · Midnight</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1h"/></svg><div class="small"><svg><use href="#logo-1h"/></svg><svg><use href="#logo-1h"/></svg></div><figcaption>1H · Light</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1i"/></svg><div class="small"><svg><use href="#logo-1i"/></svg><svg><use href="#logo-1i"/></svg></div><figcaption>1I · Lagoon</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1j"/></svg><div class="small"><svg><use href="#logo-1j"/></svg><svg><use href="#logo-1j"/></svg></div><figcaption>1J · Grape</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1k"/></svg><div class="small"><svg><use href="#logo-1k"/></svg><svg><use href="#logo-1k"/></svg></div><figcaption>1K · Peach</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1l"/></svg><div class="small"><svg><use href="#logo-1l"/></svg><svg><use href="#logo-1l"/></svg></div><figcaption>1L · Lime</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1m"/></svg><div class="small"><svg><use href="#logo-1m"/></svg><svg><use href="#logo-1m"/></svg></div><figcaption>1M · Sky</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1n"/></svg><div class="small"><svg><use href="#logo-1n"/></svg><svg><use href="#logo-1n"/></svg></div><figcaption>1N · Rose Gold</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1o"/></svg><div class="small"><svg><use href="#logo-1o"/></svg><svg><use href="#logo-1o"/></svg></div><figcaption>1O · Cherry</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1p"/></svg><div class="small"><svg><use href="#logo-1p"/></svg><svg><use href="#logo-1p"/></svg></div><figcaption>1P · Mint</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1q"/></svg><div class="small"><svg><use href="#logo-1q"/></svg><svg><use href="#logo-1q"/></svg></div><figcaption>1Q · Lavender</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1r"/></svg><div class="small"><svg><use href="#logo-1r"/></svg><svg><use href="#logo-1r"/></svg></div><figcaption>1R · Synthwave</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1s"/></svg><div class="small"><svg><use href="#logo-1s"/></svg><svg><use href="#logo-1s"/></svg></div><figcaption>1S · Gold</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1t"/></svg><div class="small"><svg><use href="#logo-1t"/></svg><svg><use href="#logo-1t"/></svg></div><figcaption>1T · Cosmic</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1u"/></svg><div class="small"><svg><use href="#logo-1u"/></svg><svg><use href="#logo-1u"/></svg></div><figcaption>1U · Forest</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1v"/></svg><div class="small"><svg><use href="#logo-1v"/></svg><svg><use href="#logo-1v"/></svg></div><figcaption>1V · Ink</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1w"/></svg><div class="small"><svg><use href="#logo-1w"/></svg><svg><use href="#logo-1w"/></svg></div><figcaption>1W · Graphite</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1x"/></svg><div class="small"><svg><use href="#logo-1x"/></svg><svg><use href="#logo-1x"/></svg></div><figcaption>1X · Arctic</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1x1"/></svg><div class="small"><svg><use href="#logo-1x1"/></svg><svg><use href="#logo-1x1"/></svg></div><figcaption>1X1 · Santa 🎄</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1x2"/></svg><div class="small"><svg><use href="#logo-1x2"/></svg><svg><use href="#logo-1x2"/></svg></div><figcaption>1X2 · Reindeer 🎄</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-1x3"/></svg><div class="small"><svg><use href="#logo-1x3"/></svg><svg><use href="#logo-1x3"/></svg></div><figcaption>1X3 · Snowfall 🎄</figcaption></figure>
+        </div>
+      </div>
+      <div class="logo-row">
+        <p class="logo-row-label">Raptor 3 · Glide</p>
+        <div class="logo-row-items">
+        <figure><svg aria-hidden="true"><use href="#logo-3a"/></svg><div class="small"><svg><use href="#logo-3a"/></svg><svg><use href="#logo-3a"/></svg></div><figcaption>3A · Sunset</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3b"/></svg><div class="small"><svg><use href="#logo-3b"/></svg><svg><use href="#logo-3b"/></svg></div><figcaption>3B · Ocean</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3c"/></svg><div class="small"><svg><use href="#logo-3c"/></svg><svg><use href="#logo-3c"/></svg></div><figcaption>3C · Brand</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3d"/></svg><div class="small"><svg><use href="#logo-3d"/></svg><svg><use href="#logo-3d"/></svg></div><figcaption>3D · Aurora</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3e"/></svg><div class="small"><svg><use href="#logo-3e"/></svg><svg><use href="#logo-3e"/></svg></div><figcaption>3E · Ember</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3f"/></svg><div class="small"><svg><use href="#logo-3f"/></svg><svg><use href="#logo-3f"/></svg></div><figcaption>3F · Candy</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3g"/></svg><div class="small"><svg><use href="#logo-3g"/></svg><svg><use href="#logo-3g"/></svg></div><figcaption>3G · Midnight</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3h"/></svg><div class="small"><svg><use href="#logo-3h"/></svg><svg><use href="#logo-3h"/></svg></div><figcaption>3H · Light</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3i"/></svg><div class="small"><svg><use href="#logo-3i"/></svg><svg><use href="#logo-3i"/></svg></div><figcaption>3I · Lagoon</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3j"/></svg><div class="small"><svg><use href="#logo-3j"/></svg><svg><use href="#logo-3j"/></svg></div><figcaption>3J · Grape</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3k"/></svg><div class="small"><svg><use href="#logo-3k"/></svg><svg><use href="#logo-3k"/></svg></div><figcaption>3K · Peach</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3l"/></svg><div class="small"><svg><use href="#logo-3l"/></svg><svg><use href="#logo-3l"/></svg></div><figcaption>3L · Lime</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3m"/></svg><div class="small"><svg><use href="#logo-3m"/></svg><svg><use href="#logo-3m"/></svg></div><figcaption>3M · Sky</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3n"/></svg><div class="small"><svg><use href="#logo-3n"/></svg><svg><use href="#logo-3n"/></svg></div><figcaption>3N · Rose Gold</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3o"/></svg><div class="small"><svg><use href="#logo-3o"/></svg><svg><use href="#logo-3o"/></svg></div><figcaption>3O · Cherry</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3p"/></svg><div class="small"><svg><use href="#logo-3p"/></svg><svg><use href="#logo-3p"/></svg></div><figcaption>3P · Mint</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3q"/></svg><div class="small"><svg><use href="#logo-3q"/></svg><svg><use href="#logo-3q"/></svg></div><figcaption>3Q · Lavender</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3r"/></svg><div class="small"><svg><use href="#logo-3r"/></svg><svg><use href="#logo-3r"/></svg></div><figcaption>3R · Synthwave</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3s"/></svg><div class="small"><svg><use href="#logo-3s"/></svg><svg><use href="#logo-3s"/></svg></div><figcaption>3S · Gold</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3t"/></svg><div class="small"><svg><use href="#logo-3t"/></svg><svg><use href="#logo-3t"/></svg></div><figcaption>3T · Cosmic</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3u"/></svg><div class="small"><svg><use href="#logo-3u"/></svg><svg><use href="#logo-3u"/></svg></div><figcaption>3U · Forest</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3v"/></svg><div class="small"><svg><use href="#logo-3v"/></svg><svg><use href="#logo-3v"/></svg></div><figcaption>3V · Ink</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3w"/></svg><div class="small"><svg><use href="#logo-3w"/></svg><svg><use href="#logo-3w"/></svg></div><figcaption>3W · Graphite</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3x"/></svg><div class="small"><svg><use href="#logo-3x"/></svg><svg><use href="#logo-3x"/></svg></div><figcaption>3X · Arctic</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3x1"/></svg><div class="small"><svg><use href="#logo-3x1"/></svg><svg><use href="#logo-3x1"/></svg></div><figcaption>3X1 · Santa 🎄</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3x2"/></svg><div class="small"><svg><use href="#logo-3x2"/></svg><svg><use href="#logo-3x2"/></svg></div><figcaption>3X2 · Reindeer 🎄</figcaption></figure>
+        <figure><svg aria-hidden="true"><use href="#logo-3x3"/></svg><div class="small"><svg><use href="#logo-3x3"/></svg><svg><use href="#logo-3x3"/></svg></div><figcaption>3X3 · Snowfall 🎄</figcaption></figure>
+        </div>
+      </div>
+    </div>
+    <!-- /LOGO OPTIONS -->
+
     <span class="label"><span class="dot"></span><span id="version-label">Now available for macOS and Linux</span></span>
     <h1>Your password manager's SSH keys, organized.</h1>
     <p class="lede">
@@ -530,7 +1877,11 @@ footer .legal { flex-basis: 100%; font-size: 13px; }
 <footer>
   <div class="wrap">
     <a class="brand" href="#top">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/><path d="M10 11l5 5-5 5M17 22h6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <!-- LOGO OPTIONS: keep one -->
+      <span class="logo-set">
+        <svg aria-hidden="true"><use href="#logo-1a"/></svg>
+        <svg aria-hidden="true"><use href="#logo-3a"/></svg>
+      </span>
       Raptor SSH
     </a>
     <div class="links">
