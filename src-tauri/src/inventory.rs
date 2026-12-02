@@ -60,6 +60,8 @@ pub struct Snapshot {
     /// Unix seconds of the last socket check; `None` until the first refresh
     /// finishes, so the UI can tell "loading" from "no keys".
     pub refreshed_at: Option<u64>,
+    /// Current value of the setting; the env socket is absent when false.
+    pub include_env_socket: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -69,6 +71,8 @@ pub struct SocketView {
     pub enabled: bool,
     /// False for `$SSH_AUTH_SOCK`, which can't be edited or removed.
     pub persisted: bool,
+    /// A built-in location: can be disabled but not removed.
+    pub builtin: bool,
     pub status: SocketStatus,
 }
 
@@ -196,6 +200,7 @@ pub fn merge(settings: &mut Settings, fetched: &Fetched) -> (Snapshot, bool) {
             path: entry.socket.path.clone(),
             enabled: entry.enabled,
             persisted: true,
+            builtin: AgentSocket::is_builtin(&entry.socket.path),
             status: if !entry.enabled {
                 SocketStatus::Disabled
             } else {
@@ -209,6 +214,7 @@ pub fn merge(settings: &mut Settings, fetched: &Fetched) -> (Snapshot, bool) {
             path: t.socket.path.clone(),
             enabled: true,
             persisted: false,
+            builtin: false,
             status: status_of(o),
         }
     }));
@@ -287,7 +293,13 @@ pub fn merge(settings: &mut Settings, fetched: &Fetched) -> (Snapshot, bool) {
             }),
     );
 
-    (Snapshot { sockets, keys, refreshed_at: Some(fetched.at) }, changed)
+    let snapshot = Snapshot {
+        sockets,
+        keys,
+        refreshed_at: Some(fetched.at),
+        include_env_socket: settings.include_env_socket,
+    };
+    (snapshot, changed)
 }
 
 fn status_of(outcome: &FetchOutcome) -> SocketStatus {
@@ -547,6 +559,26 @@ mod tests {
         let f = fetched(vec![result(sock("A", "/a.sock"), Origin::Settings, FetchOutcome::Online(vec![]))]);
         let json = serde_json::to_value(merge(&mut s, &f).0).unwrap();
         assert_eq!(json["sockets"][0]["status"], serde_json::json!({ "state": "online", "keys": 0 }));
+        assert_eq!(json["sockets"][0]["builtin"], false);
         assert_eq!(json["refreshed_at"], 1_700_000_000);
+        assert_eq!(json["include_env_socket"], true);
+    }
+
+    #[test]
+    fn builtin_sockets_are_flagged() {
+        let Some(default) = AgentSocket::defaults().into_iter().next() else {
+            return;
+        };
+        let mut s = settings_with(&[sock("Custom", "/a.sock")]);
+        let f = fetched(vec![result(default, Origin::Default, FetchOutcome::Online(vec![]))]);
+        let (snap, _) = merge(&mut s, &f);
+        let flags: Vec<_> = snap.sockets.iter().map(|v| v.builtin).collect();
+        assert_eq!(flags, vec![false, true]);
+    }
+
+    #[test]
+    fn snapshot_reports_env_setting() {
+        let mut s = Settings { include_env_socket: false, ..Default::default() };
+        assert!(!merge(&mut s, &fetched(vec![])).0.include_env_socket);
     }
 }

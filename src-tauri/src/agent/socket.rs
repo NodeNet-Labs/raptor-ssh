@@ -1,6 +1,6 @@
 use std::io;
 use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -50,6 +50,11 @@ impl AgentSocket {
             .collect()
     }
 
+    /// Whether `path` is one of this OS's built-in locations.
+    pub fn is_builtin(path: &Path) -> bool {
+        Self::defaults().iter().any(|d| d.path == path)
+    }
+
     /// The socket named by `$SSH_AUTH_SOCK`, if set.
     ///
     /// Not part of [`defaults`](Self::defaults) and should not be persisted:
@@ -94,7 +99,6 @@ mod tests {
     use crate::agent::protocol::testutil::{frame, identities_answer, put_string};
     use std::io::{Read, Write};
     use std::os::unix::net::UnixListener;
-    use std::path::Path;
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::thread;
 
@@ -185,6 +189,8 @@ mod tests {
         for socket in AgentSocket::defaults() {
             assert!(socket.path.is_absolute(), "{socket:?}");
             assert!(!socket.name.is_empty());
+            assert!(AgentSocket::is_builtin(&socket.path));
         }
+        assert!(!AgentSocket::is_builtin(Path::new("/tmp/custom.sock")));
     }
 }

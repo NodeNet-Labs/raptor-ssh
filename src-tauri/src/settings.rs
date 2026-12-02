@@ -226,7 +226,7 @@ impl Settings {
     /// removed one would be added again the next time it is found online.
     /// Configured keys are kept; they show as offline unless seen elsewhere.
     pub fn remove_socket(&mut self, path: &Path) -> io::Result<SocketEntry> {
-        if AgentSocket::defaults().iter().any(|d| d.path == path) {
+        if AgentSocket::is_builtin(path) {
             return Err(err(
                 io::ErrorKind::InvalidInput,
                 "built-in sockets can be disabled but not removed",

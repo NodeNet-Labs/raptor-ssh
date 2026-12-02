@@ -12,9 +12,14 @@
   "app": {
     "windows": [
       {
-        "title": "raptor-ssh",
-        "width": 800,
-        "height": 600
+        "title": "Raptor SSH",
+        "width": 900,
+        "height": 640,
+        "minWidth": 560,
+        "minHeight": 420,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": { "x": 18, "y": 26 }
       }
     ],
     "security": {
