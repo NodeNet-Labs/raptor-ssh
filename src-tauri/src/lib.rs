@@ -1,6 +1,8 @@
 pub mod agent;
 mod commands;
+mod fsutil;
 pub mod inventory;
+pub mod output;
 pub mod settings;
 
 use tauri::{Manager, WindowEvent};
@@ -32,6 +34,8 @@ pub fn run() {
             commands::set_include_env_socket,
             commands::configure_key,
             commands::unconfigure_key,
+            commands::set_hide_include_prompt,
+            commands::add_include,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

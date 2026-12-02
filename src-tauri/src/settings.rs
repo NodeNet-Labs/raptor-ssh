@@ -6,19 +6,29 @@
 
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
-use std::io::{self, Write};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
 use crate::agent::{AgentSocket, SshKey};
+use crate::fsutil::{with_suffix, write_atomic};
 
 pub const CURRENT_VERSION: u32 = 1;
 
-/// ssh_config keywords that have a dedicated field (or are written by the app
-/// itself), so they may not be set through [`KeyConfig::options`].
-const RESERVED_OPTIONS: &[&str] = &["host", "match", "hostname", "port", "user", "identityfile"];
+/// ssh_config keywords (lowercase) that have a dedicated field or are always
+/// written by the app, so they may not be set through [`KeyConfig::options`].
+pub const RESERVED_OPTIONS: &[&str] = &[
+    "host",
+    "match",
+    "hostname",
+    "port",
+    "user",
+    "identityfile",
+    "identitiesonly",
+    "identityagent",
+];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -26,6 +36,8 @@ pub struct Settings {
     pub version: u32,
     /// Also check `$SSH_AUTH_SOCK` (never persisted as a socket entry).
     pub include_env_socket: bool,
+    /// Don't offer to add the `Include` line after saving a key.
+    pub hide_include_prompt: bool,
     pub sockets: Vec<SocketEntry>,
     pub keys: Vec<ConfiguredKey>,
 }
@@ -83,6 +95,7 @@ impl Default for Settings {
         Self {
             version: CURRENT_VERSION,
             include_env_socket: true,
+            hide_include_prompt: false,
             sockets: Vec::new(),
             keys: Vec::new(),
         }
@@ -148,18 +161,7 @@ impl Settings {
         }
         let mut json = serde_json::to_vec_pretty(self).map_err(io::Error::other)?;
         json.push(b'\n');
-
-        let tmp = with_suffix(path, ".tmp");
-        let result = (|| {
-            let mut file = fs::File::create(&tmp)?;
-            file.write_all(&json)?;
-            file.sync_all()?;
-            fs::rename(&tmp, path)
-        })();
-        if result.is_err() {
-            let _ = fs::remove_file(&tmp);
-        }
-        result
+        write_atomic(path, &json, None)
     }
 
     // ---- sockets ----
@@ -354,6 +356,9 @@ impl KeyConfig {
         if self.file_stem().is_empty() {
             return invalid("name must contain at least one letter or digit".into());
         }
+        if self.name.chars().any(char::is_control) {
+            return invalid("name must be a single line".into());
+        }
         if !is_token(&self.host) {
             return invalid("host must be non-empty with no spaces".into());
         }
@@ -398,12 +403,6 @@ fn validate_socket(socket: &AgentSocket) -> io::Result<()> {
 /// Non-empty, no whitespace or control characters.
 fn is_token(s: &str) -> bool {
     !s.is_empty() && !s.chars().any(|c| c.is_whitespace() || c.is_control())
-}
-
-fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
-    let mut s = path.as_os_str().to_owned();
-    s.push(suffix);
-    PathBuf::from(s)
 }
 
 fn socket_not_found(path: &Path) -> io::Error {
@@ -451,7 +450,7 @@ mod tests {
         cfg.hostname = Some("github.com".into());
         cfg.port = Some(22);
         cfg.user = Some("git".into());
-        cfg.options.insert("IdentitiesOnly".into(), "yes".into());
+        cfg.options.insert("ForwardAgent".into(), "yes".into());
         s.configure_key(key("a"), Some("/tmp/custom.sock".into()), cfg).unwrap();
         s
     }
@@ -491,7 +490,7 @@ mod tests {
         let key = &json["keys"][0];
         assert_eq!(key["name"], "Work GitHub");
         assert_eq!(key["port"], 22);
-        assert_eq!(key["options"]["IdentitiesOnly"], "yes");
+        assert_eq!(key["options"]["ForwardAgent"], "yes");
         assert_eq!(key["key"]["fingerprint"], "SHA256:a");
 
         let mut bare = Settings::default();
@@ -675,6 +674,9 @@ mod tests {
             KeyConfig { hostname: Some("a b".into()), ..config("Name", "h") },
             KeyConfig { options: [("HostName".into(), "x".into())].into(), ..config("Name", "h") },
             KeyConfig { options: [("identityfile".into(), "x".into())].into(), ..config("Name", "h") },
+            KeyConfig { options: [("IdentitiesOnly".into(), "no".into())].into(), ..config("Name", "h") },
+            KeyConfig { options: [("IdentityAgent".into(), "x".into())].into(), ..config("Name", "h") },
+            config("Two\nlines", "h"),
             KeyConfig { options: [("Bad Key".into(), "x".into())].into(), ..config("Name", "h") },
             KeyConfig { options: [("ForwardAgent".into(), "".into())].into(), ..config("Name", "h") },
             KeyConfig { options: [("ForwardAgent".into(), "a\nb".into())].into(), ..config("Name", "h") },

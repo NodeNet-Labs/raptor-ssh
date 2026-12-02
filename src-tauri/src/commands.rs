@@ -7,13 +7,16 @@
 
 use std::io;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::{Duration, Instant};
 
+use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::agent::{AgentSocket, SshKey};
 use crate::inventory::{self, Fetched, Snapshot};
+use crate::output::{self, IncludeOutcome, Layout, OutputStatus};
 use crate::settings::{KeyConfig, LoadStatus, Settings};
 
 pub const SNAPSHOT_EVENT: &str = "snapshot-updated";
@@ -38,6 +41,14 @@ pub struct AppState {
     /// (an older result can't overwrite a newer one). Holds the time the last
     /// socket check finished, for the focus debounce.
     refresh_lock: Mutex<Option<Instant>>,
+    /// Where the generated ssh files go; `None` if home is unknown.
+    layout: Option<Layout>,
+    /// Off while settings are read-only, and after a reset of corrupt
+    /// settings until the user's first change: generating from empty
+    /// defaults would delete every Host block and .pub file.
+    generate_enabled: AtomicBool,
+    /// Last failure writing the generated files.
+    output_error: Mutex<Option<String>>,
 }
 
 #[derive(Default)]
@@ -49,6 +60,7 @@ struct Live {
 
 impl AppState {
     pub fn load() -> Self {
+        let mut recovered = false;
         let (settings_path, settings, warning, read_only) = match Settings::default_path() {
             Err(e) => (PathBuf::new(), Settings::default(), Some(e.to_string()), true),
             Ok(path) => match Settings::load(&path) {
@@ -59,6 +71,7 @@ impl AppState {
                          and Raptor SSH started with fresh settings.",
                         backup.display()
                     );
+                    recovered = true;
                     (path, settings, Some(warning), false)
                 }
                 Err(e) => {
@@ -71,14 +84,20 @@ impl AppState {
             },
         };
 
-        Self {
+        let state = Self {
             settings_path,
             settings: Mutex::new(settings),
             warning,
             read_only,
             live: Mutex::new(Live::default()),
             refresh_lock: Mutex::new(None),
-        }
+            layout: Layout::from_home_dir().ok(),
+            generate_enabled: AtomicBool::new(!read_only && !recovered),
+            output_error: Mutex::new(None),
+        };
+        // Recreate the files in case they were deleted by hand.
+        state.generate(&lock(&state.settings));
+        state
     }
 
     /// Check all sockets, merge, save if needed, store and emit. Blocking.
@@ -130,13 +149,15 @@ impl AppState {
     fn apply(&self, app: &AppHandle, fetched: Fetched) -> Snapshot {
         let snapshot = {
             let mut settings = lock(&self.settings);
-            let (snapshot, changed) = inventory::merge(&mut settings, &fetched);
-            if changed
-                && !self.read_only
-                && let Err(e) = settings.save(&self.settings_path)
-            {
-                eprintln!("raptor-ssh: failed to save settings: {e}");
+            let (mut snapshot, changed) = inventory::merge(&mut settings, &fetched);
+            if changed && !self.read_only {
+                // A key's comment or socket may have changed: regenerate.
+                match settings.save(&self.settings_path) {
+                    Ok(()) => self.generate(&settings),
+                    Err(e) => eprintln!("raptor-ssh: failed to save settings: {e}"),
+                }
             }
+            self.annotate(&mut snapshot, &settings);
             snapshot
         };
         *lock(&self.live) = Live { fetched: Some(fetched), snapshot: snapshot.clone() };
@@ -159,7 +180,46 @@ impl AppState {
         next.save(&self.settings_path)
             .map_err(|e| format!("couldn't save settings: {e}"))?;
         *settings = next;
+        self.generate_enabled.store(true, Ordering::Relaxed);
+        self.generate(&settings);
         Ok(())
+    }
+
+    /// Write `~/.ssh/raptor-ssh/` from `settings`, recording any error for
+    /// the UI. Callers hold the settings lock, so writes never interleave.
+    fn generate(&self, settings: &Settings) {
+        if !self.generate_enabled.load(Ordering::Relaxed) {
+            return;
+        }
+        let Some(layout) = &self.layout else { return };
+        let result = output::write(&output::render(settings, layout), layout);
+        *lock(&self.output_error) =
+            result.err().map(|e| format!("Couldn't write {}: {e}", layout.display(&layout.dir)));
+    }
+
+    /// Fill in the parts of the snapshot that come from the generated files.
+    fn annotate(&self, snapshot: &mut Snapshot, settings: &Settings) {
+        let Some(layout) = &self.layout else {
+            snapshot.output = OutputStatus {
+                error: Some("Couldn't find your home folder, so no ssh files can be written.".into()),
+                hide_include_prompt: settings.hide_include_prompt,
+                ..Default::default()
+            };
+            return;
+        };
+        for view in &mut snapshot.keys {
+            view.pub_path = view
+                .config
+                .as_ref()
+                .map(|c| layout.display(&layout.pub_path(&c.file_stem())));
+        }
+        snapshot.output = OutputStatus {
+            config_path: layout.display(&layout.config_path()),
+            include_line: layout.include_line(),
+            included: output::include_status(layout),
+            error: lock(&self.output_error).clone(),
+            hide_include_prompt: settings.hide_include_prompt,
+        };
     }
 
     /// A key to configure: the saved copy if configured, else the live one
@@ -281,6 +341,36 @@ pub async fn configure_key(app: AppHandle, fingerprint: String, config: KeyConfi
             .ok_or("This key isn't available anymore. Is its password manager still running?")?;
         state.update_settings(|s| s.configure_key(key, last_socket, config))?;
         Ok(state.remerge(app))
+    })
+    .await
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn set_hide_include_prompt(app: AppHandle, hide: bool) -> Result<Snapshot, String> {
+    blocking(app, move |app, state| {
+        state.update_settings(|s| {
+            s.hide_include_prompt = hide;
+            Ok(())
+        })?;
+        Ok(state.remerge(app))
+    })
+    .await
+}
+
+#[derive(Serialize)]
+pub struct AddIncludeResponse {
+    outcome: IncludeOutcome,
+    snapshot: Snapshot,
+}
+
+/// Add the Include line to the top of `~/.ssh/config`, after backing it up.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn add_include(app: AppHandle) -> Result<AddIncludeResponse, String> {
+    blocking(app, |app, state| {
+        let layout = state.layout.as_ref().ok_or("Couldn't find your home folder.")?;
+        let outcome = output::add_include(layout)
+            .map_err(|e| format!("Couldn't update {}: {e}", layout.display(&layout.main_config())))?;
+        Ok(AddIncludeResponse { outcome, snapshot: state.remerge(app) })
     })
     .await
 }

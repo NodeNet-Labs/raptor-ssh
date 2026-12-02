@@ -15,6 +15,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::Serialize;
 
 use crate::agent::{AgentSocket, SshKey};
+use crate::output::OutputStatus;
 use crate::settings::{KeyConfig, Settings};
 
 /// Why a socket is being checked.
@@ -62,6 +63,9 @@ pub struct Snapshot {
     pub refreshed_at: Option<u64>,
     /// Current value of the setting; the env socket is absent when false.
     pub include_env_socket: bool,
+    /// Generated files and `~/.ssh/config` status. Filled in by the app
+    /// layer after merging (default here).
+    pub output: OutputStatus,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -102,6 +106,9 @@ pub struct KeyView {
     pub sockets: Vec<SocketRef>,
     /// For configured keys: the socket it was last seen on.
     pub last_seen: Option<SocketRef>,
+    /// For configured keys: `~/.ssh/raptor-ssh/keys/<name>.pub`. Filled in
+    /// by the app layer after merging.
+    pub pub_path: Option<String>,
 }
 
 /// Sockets to check: enabled saved sockets, then built-in locations not yet
@@ -279,6 +286,7 @@ pub fn merge(settings: &mut Settings, fetched: &Fetched) -> (Snapshot, bool) {
                 .map(|(_, refs)| refs.clone())
                 .unwrap_or_default(),
             last_seen: configured.last_socket.as_deref().map(socket_ref),
+            pub_path: None,
         })
         .collect();
     keys.sort_by_cached_key(|k| k.config.as_ref().map(|c| c.name.to_lowercase()));
@@ -290,6 +298,7 @@ pub fn merge(settings: &mut Settings, fetched: &Fetched) -> (Snapshot, bool) {
                 config: None,
                 sockets: refs.clone(),
                 last_seen: None,
+                pub_path: None,
             }),
     );
 
@@ -298,6 +307,7 @@ pub fn merge(settings: &mut Settings, fetched: &Fetched) -> (Snapshot, bool) {
         keys,
         refreshed_at: Some(fetched.at),
         include_env_socket: settings.include_env_socket,
+        output: OutputStatus::default(),
     };
     (snapshot, changed)
 }

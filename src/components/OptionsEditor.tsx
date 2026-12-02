@@ -19,7 +19,6 @@ const COMMON_OPTIONS = [
   "Compression",
   "ConnectTimeout",
   "ForwardAgent",
-  "IdentitiesOnly",
   "LocalForward",
   "ProxyCommand",
   "ProxyJump",
