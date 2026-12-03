@@ -58,11 +58,14 @@ pub struct Snapshot {
     pub sockets: Vec<SocketView>,
     /// Configured keys (by name), then unconfigured live keys (in agent order).
     pub keys: Vec<KeyView>,
-    /// Unix seconds of the last socket check; `None` until the first refresh
-    /// finishes, so the UI can tell "loading" from "no keys".
+    /// Unix seconds of the last socket check; `None` if the agents haven't
+    /// been checked yet (see [`unchecked`]).
     pub refreshed_at: Option<u64>,
     /// Current value of the setting; the env socket is absent when false.
     pub include_env_socket: bool,
+    /// Current values of the automatic refresh settings.
+    pub refresh_on_launch: bool,
+    pub refresh_on_focus: bool,
     /// Generated files and `~/.ssh/config` status. Filled in by the app
     /// layer after merging (default here).
     pub output: OutputStatus,
@@ -307,9 +310,20 @@ pub fn merge(settings: &mut Settings, fetched: &Fetched) -> (Snapshot, bool) {
         keys,
         refreshed_at: Some(fetched.at),
         include_env_socket: settings.include_env_socket,
+        refresh_on_launch: settings.refresh_on_launch,
+        refresh_on_focus: settings.refresh_on_focus,
         output: OutputStatus::default(),
     };
     (snapshot, changed)
+}
+
+/// The snapshot before any socket check: saved sockets as unchecked (or
+/// disabled) and configured keys with no live sockets. `refreshed_at` is
+/// `None`. Contacts no agent and never changes `settings`.
+pub fn unchecked(settings: &Settings) -> Snapshot {
+    let (mut snapshot, _) = merge(&mut settings.clone(), &Fetched { results: Vec::new(), at: 0 });
+    snapshot.refreshed_at = None;
+    snapshot
 }
 
 fn status_of(outcome: &FetchOutcome) -> SocketStatus {
@@ -572,6 +586,27 @@ mod tests {
         assert_eq!(json["sockets"][0]["builtin"], false);
         assert_eq!(json["refreshed_at"], 1_700_000_000);
         assert_eq!(json["include_env_socket"], true);
+        assert_eq!(json["refresh_on_launch"], true);
+        assert_eq!(json["refresh_on_focus"], false);
+    }
+
+    #[test]
+    fn unchecked_snapshot_shows_saved_state_only() {
+        let mut s = settings_with(&[sock("A", "/a.sock"), sock("B", "/b.sock")]);
+        s.set_socket_enabled(Path::new("/b.sock"), false).unwrap();
+        s.refresh_on_focus = true;
+        s.configure_key(key("x", None), Some("/a.sock".into()), config("Work")).unwrap();
+        let before = s.clone();
+
+        let snap = unchecked(&s);
+        assert_eq!(s, before);
+        assert_eq!(snap.refreshed_at, None);
+        assert!(snap.refresh_on_focus);
+        assert_eq!(snap.sockets[0].status, SocketStatus::Unchecked);
+        assert_eq!(snap.sockets[1].status, SocketStatus::Disabled);
+        assert_eq!(snap.keys.len(), 1);
+        assert!(snap.keys[0].sockets.is_empty());
+        assert_eq!(snap.keys[0].last_seen.as_ref().map(|r| r.name.as_str()), Some("A"));
     }
 
     #[test]

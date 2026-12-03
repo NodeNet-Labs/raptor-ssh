@@ -1,9 +1,12 @@
 //! Tauri glue: shared state, commands, and refresh triggers.
 //!
-//! Every refresh (launch, window focus, the Refresh button, socket edits)
-//! emits [`REFRESH_STARTED_EVENT`] when it begins checking sockets and ends by
-//! emitting [`SNAPSHOT_EVENT`] with the new [`Snapshot`]. Commands also
-//! return the snapshot directly.
+//! Every refresh (launch and window focus when enabled in the settings, the
+//! Refresh button, socket edits) emits [`REFRESH_STARTED_EVENT`] when it
+//! begins checking sockets and ends by emitting [`SNAPSHOT_EVENT`] with the
+//! new [`Snapshot`]. Commands also return the snapshot directly.
+//!
+//! With the launch check off, the app starts from [`inventory::unchecked`]
+//! and contacts no agent until something asks for a refresh.
 
 use std::io;
 use std::path::PathBuf;
@@ -54,8 +57,11 @@ pub struct AppState {
 #[derive(Default)]
 struct Live {
     /// Last socket check results, re-used when only key settings change.
+    /// `None` until the first check.
     fetched: Option<Fetched>,
-    snapshot: Snapshot,
+    /// `None` until the launch refresh finishes (or the unchecked snapshot
+    /// is shown), so the UI can tell "loading" from "not checked".
+    snapshot: Option<Snapshot>,
 }
 
 impl AppState {
@@ -123,17 +129,43 @@ impl AppState {
     }
 
     /// Re-merge the last socket results without touching the sockets; used
-    /// after key settings change, so the UI updates instantly.
+    /// after key and app settings change, so the UI updates instantly. If
+    /// the agents haven't been checked yet, they still aren't.
     fn remerge(&self, app: &AppHandle) -> Snapshot {
-        let guard = lock(&self.refresh_lock);
+        let _guard = lock(&self.refresh_lock);
         let fetched = lock(&self.live).fetched.clone();
         match fetched {
             Some(fetched) => self.apply(app, fetched),
-            None => {
-                drop(guard);
-                self.refresh(app)
-            }
+            None => self.apply_unchecked(app),
         }
+    }
+
+    /// Show the saved keys without checking any socket. Used at launch when
+    /// the launch refresh is off.
+    pub fn show_unchecked(&self, app: &AppHandle) {
+        let _guard = lock(&self.refresh_lock);
+        self.apply_unchecked(app);
+    }
+
+    /// Caller must hold `refresh_lock`.
+    fn apply_unchecked(&self, app: &AppHandle) -> Snapshot {
+        let snapshot = {
+            let settings = lock(&self.settings);
+            let mut snapshot = inventory::unchecked(&settings);
+            self.annotate(&mut snapshot, &settings);
+            snapshot
+        };
+        *lock(&self.live) = Live { fetched: None, snapshot: Some(snapshot.clone()) };
+        let _ = app.emit(SNAPSHOT_EVENT, &snapshot);
+        snapshot
+    }
+
+    fn refresh_on_launch(&self) -> bool {
+        lock(&self.settings).refresh_on_launch
+    }
+
+    fn refresh_on_focus(&self) -> bool {
+        lock(&self.settings).refresh_on_focus
     }
 
     /// Caller must hold `refresh_lock`.
@@ -160,7 +192,7 @@ impl AppState {
             self.annotate(&mut snapshot, &settings);
             snapshot
         };
-        *lock(&self.live) = Live { fetched: Some(fetched), snapshot: snapshot.clone() };
+        *lock(&self.live) = Live { fetched: Some(fetched), snapshot: Some(snapshot.clone()) };
         let _ = app.emit(SNAPSHOT_EVENT, &snapshot);
         snapshot
     }
@@ -230,24 +262,32 @@ impl AppState {
         }
         lock(&self.live)
             .snapshot
-            .keys
             .iter()
+            .flat_map(|snapshot| &snapshot.keys)
             .find(|k| k.key.fingerprint == fingerprint)
             .map(|k| (k.key.clone(), k.sockets.first().map(|s| s.path.clone())))
     }
 }
 
-/// Window focus handler: refresh in the background, debounced.
+/// Window focus handler: if enabled in the settings, refresh in the
+/// background, debounced.
 pub fn on_focus(app: &AppHandle) {
-    if app.try_state::<AppState>().is_none() {
-        return;
+    match app.try_state::<AppState>() {
+        Some(state) if state.refresh_on_focus() => {}
+        _ => return,
     }
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || app.state::<AppState>().refresh_if_idle(&app));
 }
 
-/// Initial refresh at launch, in the background so the window opens immediately.
-pub fn refresh_in_background(app: &AppHandle) {
+/// At launch: refresh in the background (so the window opens immediately)
+/// if enabled in the settings, else show the saved keys unchecked.
+pub fn on_launch(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    if !state.refresh_on_launch() {
+        state.show_unchecked(app);
+        return;
+    }
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         app.state::<AppState>().refresh(&app);
@@ -258,8 +298,9 @@ pub fn refresh_in_background(app: &AppHandle) {
 //
 // Argument names are snake_case on the JS side too, matching the JSON shapes.
 
+/// `None` while the launch refresh is still running.
 #[tauri::command(rename_all = "snake_case")]
-pub fn get_snapshot(state: State<'_, AppState>) -> Snapshot {
+pub fn get_snapshot(state: State<'_, AppState>) -> Option<Snapshot> {
     lock(&state.live).snapshot.clone()
 }
 
@@ -350,6 +391,30 @@ pub async fn set_hide_include_prompt(app: AppHandle, hide: bool) -> Result<Snaps
     blocking(app, move |app, state| {
         state.update_settings(|s| {
             s.hide_include_prompt = hide;
+            Ok(())
+        })?;
+        Ok(state.remerge(app))
+    })
+    .await
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn set_refresh_on_launch(app: AppHandle, enabled: bool) -> Result<Snapshot, String> {
+    blocking(app, move |app, state| {
+        state.update_settings(|s| {
+            s.refresh_on_launch = enabled;
+            Ok(())
+        })?;
+        Ok(state.remerge(app))
+    })
+    .await
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn set_refresh_on_focus(app: AppHandle, enabled: bool) -> Result<Snapshot, String> {
+    blocking(app, move |app, state| {
+        state.update_settings(|s| {
+            s.refresh_on_focus = enabled;
             Ok(())
         })?;
         Ok(state.remerge(app))

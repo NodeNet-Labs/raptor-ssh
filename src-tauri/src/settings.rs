@@ -38,6 +38,12 @@ pub struct Settings {
     pub include_env_socket: bool,
     /// Don't offer to add the `Include` line after saving a key.
     pub hide_include_prompt: bool,
+    /// Check the agents when the app starts. When off, the app opens with
+    /// the saved keys and no agent is contacted until the user refreshes.
+    pub refresh_on_launch: bool,
+    /// Check the agents whenever the window gains focus. Off by default:
+    /// a locked password manager asks to be unlocked on every check.
+    pub refresh_on_focus: bool,
     pub sockets: Vec<SocketEntry>,
     pub keys: Vec<ConfiguredKey>,
 }
@@ -96,6 +102,8 @@ impl Default for Settings {
             version: CURRENT_VERSION,
             include_env_socket: true,
             hide_include_prompt: false,
+            refresh_on_launch: true,
+            refresh_on_focus: false,
             sockets: Vec::new(),
             keys: Vec::new(),
         }
@@ -515,6 +523,8 @@ mod tests {
         assert_eq!(status, LoadStatus::Loaded);
         assert_eq!(settings.version, CURRENT_VERSION);
         assert!(settings.include_env_socket);
+        assert!(settings.refresh_on_launch);
+        assert!(!settings.refresh_on_focus);
         assert!(settings.sockets[0].enabled);
         let _ = fs::remove_dir_all(path.parent().unwrap());
     }

@@ -22,7 +22,9 @@ export default function App() {
     if (saved.output.included === false && !saved.output.hide_include_prompt) setIncludeOpen(true);
   };
 
-  const loaded = snapshot?.refreshed_at != null;
+  const loaded = snapshot != null;
+  /** False when the launch check is off and nothing has refreshed yet. */
+  const checked = snapshot?.refreshed_at != null;
   const keys = snapshot?.keys ?? [];
   const configured = keys.filter((k) => k.config);
   const unconfigured = keys.filter((k) => !k.config);
@@ -37,8 +39,10 @@ export default function App() {
       {/* Doubles as the window title bar: drag anywhere except the buttons. */}
       <header className="topbar" data-tauri-drag-region="deep">
         <h1 className="topbar__title">Raptor SSH</h1>
-        {snapshot?.refreshed_at != null && (
+        {snapshot?.refreshed_at != null ? (
           <span className="topbar__updated">Updated {formatTime(snapshot.refreshed_at)}</span>
+        ) : (
+          loaded && <span className="topbar__updated">Not checked yet</span>
         )}
         <ul className="agents" aria-label="Agents">
           {activeSockets.map((s) => (
@@ -83,7 +87,12 @@ export default function App() {
             </div>
           </section>
         ) : keys.length === 0 ? (
-          <EmptyState anyOnline={anyOnline} onOpenSettings={() => setSettingsOpen(true)} />
+          <EmptyState
+            checked={checked}
+            anyOnline={anyOnline}
+            onRefresh={refresh}
+            onOpenSettings={() => setSettingsOpen(true)}
+          />
         ) : (
           <>
             <section className="section">
@@ -177,10 +186,32 @@ function Banner({
   );
 }
 
-function EmptyState({ anyOnline, onOpenSettings }: { anyOnline: boolean; onOpenSettings: () => void }) {
+function EmptyState({
+  checked,
+  anyOnline,
+  onRefresh,
+  onOpenSettings,
+}: {
+  checked: boolean;
+  anyOnline: boolean;
+  onRefresh: () => void;
+  onOpenSettings: () => void;
+}) {
   return (
     <div className="empty">
-      {anyOnline ? (
+      {!checked ? (
+        <>
+          <h2>Agents not checked yet</h2>
+          <p className="muted">
+            Checking on launch is turned off in Settings. Refresh to look for keys in your password managers.
+          </p>
+          <div>
+            <button type="button" className="btn" onClick={onRefresh}>
+              Refresh
+            </button>
+          </div>
+        </>
+      ) : anyOnline ? (
         <>
           <h2>No keys found</h2>
           <p className="muted">Your password manager agents are running but don't have any SSH keys.</p>

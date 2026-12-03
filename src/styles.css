@@ -1010,6 +1010,7 @@ fieldset.plain {
   accent-color: var(--accent);
 }
 
+.auto-refresh,
 .ssh-config {
   display: flex;
   flex-direction: column;

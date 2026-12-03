@@ -84,9 +84,11 @@ export interface Snapshot {
   sockets: SocketView[];
   /** Configured keys (by name), then unconfigured live keys. */
   keys: KeyView[];
-  /** Unix seconds; null until the first check finishes. */
+  /** Unix seconds; null if the agents haven't been checked yet. */
   refreshed_at: number | null;
   include_env_socket: boolean;
+  refresh_on_launch: boolean;
+  refresh_on_focus: boolean;
   output: OutputStatus;
 }
 
@@ -95,7 +97,8 @@ export const SNAPSHOT_EVENT = "snapshot-updated";
 export const REFRESH_STARTED_EVENT = "refresh-started";
 
 export const api = {
-  getSnapshot: () => invoke<Snapshot>("get_snapshot"),
+  /** null while the launch refresh is still running. */
+  getSnapshot: () => invoke<Snapshot | null>("get_snapshot"),
   getSettingsWarning: () => invoke<string | null>("get_settings_warning"),
   refresh: () => invoke<Snapshot>("refresh"),
 
@@ -112,6 +115,8 @@ export const api = {
   unconfigureKey: (fingerprint: string) => invoke<Snapshot>("unconfigure_key", { fingerprint }),
 
   setHideIncludePrompt: (hide: boolean) => invoke<Snapshot>("set_hide_include_prompt", { hide }),
+  setRefreshOnLaunch: (enabled: boolean) => invoke<Snapshot>("set_refresh_on_launch", { enabled }),
+  setRefreshOnFocus: (enabled: boolean) => invoke<Snapshot>("set_refresh_on_focus", { enabled }),
   addInclude: () => invoke<AddIncludeResponse>("add_include"),
 };
 

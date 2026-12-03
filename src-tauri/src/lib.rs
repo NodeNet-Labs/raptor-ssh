@@ -15,7 +15,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             app.manage(AppState::load());
-            commands::refresh_in_background(app.handle());
+            commands::on_launch(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -35,6 +35,8 @@ pub fn run() {
             commands::configure_key,
             commands::unconfigure_key,
             commands::set_hide_include_prompt,
+            commands::set_refresh_on_launch,
+            commands::set_refresh_on_focus,
             commands::add_include,
         ])
         .run(tauri::generate_context!())

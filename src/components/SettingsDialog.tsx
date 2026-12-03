@@ -11,7 +11,7 @@ interface Props {
   onClose: () => void;
 }
 
-/** Agents (sockets) and the generated ssh config. */
+/** Agents (sockets), automatic refresh, and the generated ssh config. */
 export function SettingsDialog({ snapshot, apply, onOpenInclude, onClose }: Props) {
   const { output } = snapshot;
   const { busy, error, run } = useAction(apply);
@@ -110,6 +110,42 @@ export function SettingsDialog({ snapshot, apply, onOpenInclude, onClose }: Prop
             </button>
           </div>
         </form>
+
+        <section className="auto-refresh">
+          <span className="field__label">Automatic refresh</span>
+          <p className="field__hint">
+            Checking an agent can make a locked password manager ask you to unlock it. The Refresh button always
+            works.
+          </p>
+          <label className="check">
+            <input
+              type="checkbox"
+              role="switch"
+              className="switch"
+              checked={snapshot.refresh_on_launch}
+              disabled={busy}
+              onChange={(e) => run(() => api.setRefreshOnLaunch(e.target.checked))}
+            />
+            <span>
+              Check agents when the app opens
+              <span className="field__hint">When off, saved keys are shown until you refresh.</span>
+            </span>
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              role="switch"
+              className="switch"
+              checked={snapshot.refresh_on_focus}
+              disabled={busy}
+              onChange={(e) => run(() => api.setRefreshOnFocus(e.target.checked))}
+            />
+            <span>
+              Check agents when the window is focused
+              <span className="field__hint">At most once every 2 seconds.</span>
+            </span>
+          </label>
+        </section>
 
         <section className="ssh-config">
           <span className="field__label">SSH config</span>

@@ -5,15 +5,16 @@ import { api, errorMessage, onRefreshStarted, onSnapshot, type Snapshot } from "
 const MIN_REFRESH_INDICATOR_MS = 1000;
 
 /** The older of two snapshots never replaces the newer one at startup. */
-function newer(current: Snapshot | null, incoming: Snapshot): Snapshot {
+function newer(current: Snapshot | null, incoming: Snapshot | null): Snapshot | null {
+  if (!incoming) return current;
   if (current && (current.refreshed_at ?? -1) > (incoming.refreshed_at ?? -1)) return current;
   return incoming;
 }
 
 /**
  * `refreshing` follows the backend: on while any socket check runs (button,
- * window focus, socket edits), held for at least one ring turn so fast
- * refreshes don't flicker. Back-to-back refreshes keep it on continuously.
+ * launch and window focus if enabled, socket edits), held for at least one
+ * ring turn so fast refreshes don't flicker. Back-to-back refreshes keep it on continuously.
  */
 function useRefreshIndicator() {
   const [refreshing, setRefreshing] = useState(false);
