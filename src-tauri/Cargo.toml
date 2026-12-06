@@ -6,7 +6,7 @@ authors = ["you"]
 edition = "2024"
 
 [workspace]
-members = ["crates/raptor-agents", "crates/raptor-core"]
+members = ["crates/raptor", "crates/raptor-agents", "crates/raptor-core"]
 
 [lib]
 # The `_lib` suffix may seem redundant but it is necessary
