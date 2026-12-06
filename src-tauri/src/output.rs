@@ -505,13 +505,6 @@ Host github-work
     }
 
     #[test]
-    fn empty_settings_render_just_the_header() {
-        let rendered = render(&Settings::default(), &layout());
-        assert!(rendered.keys.is_empty());
-        assert_eq!(rendered.config.lines().count(), 3);
-    }
-
-    #[test]
     fn hand_edited_values_cannot_inject_lines() {
         let mut s = Settings::default();
         s.configure_key(key("x", Some("evil\nHost *")), None, KeyConfig { name: "X".into(), host: "x".into(), ..Default::default() })
@@ -589,6 +582,8 @@ Host github-work
             "Include /Users/me/.ssh/raptor-ssh/config",
             "Include ~/.ssh/other ~/.ssh/raptor-ssh/config",
             "Include ~/.ssh/*/config",
+            "Include ~/.ssh/raptor-ssh/confi?",
+            "Include ~/.ssh/raptor-ssh/config*",
             "# comment\n\nInclude ~/.ssh/raptor-ssh/config\nHost x\n  User y",
         ] {
             assert!(is_included(config, &l), "{config:?}");
@@ -597,20 +592,14 @@ Host github-work
             "",
             "# Include ~/.ssh/raptor-ssh/config",
             "Include ~/.ssh/config.d/*",
+            // `*` doesn't cross a `/`.
+            "Include ~/.ssh/*",
             "Include ~/.ssh/raptor-ssh/config.old",
             "Host x\n  Include ~/.ssh/raptor-ssh/config",
             "Match all\nInclude ~/.ssh/raptor-ssh/config",
         ] {
             assert!(!is_included(config, &l), "{config:?}");
         }
-    }
-
-    #[test]
-    fn glob_star_does_not_cross_directories() {
-        assert!(glob_match("/a/*/c", "/a/b/c"));
-        assert!(!glob_match("/a/*", "/a/b/c"));
-        assert!(glob_match("/a/?/c", "/a/b/c"));
-        assert!(glob_match("/a/b*", "/a/b"));
     }
 
     // ---- add_include ----

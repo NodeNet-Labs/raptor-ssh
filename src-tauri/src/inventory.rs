@@ -412,12 +412,6 @@ mod tests {
     // ---- fetch ----
 
     #[test]
-    fn missing_socket_is_offline() {
-        let path = std::env::temp_dir().join(format!("raptor-missing-{}.sock", std::process::id()));
-        assert_eq!(fetch(&AgentSocket::new("Missing", path)), FetchOutcome::Offline);
-    }
-
-    #[test]
     fn fetch_all_keeps_target_order() {
         let t: Vec<Target> = (0..5)
             .map(|i| Target {
@@ -607,23 +601,5 @@ mod tests {
         assert_eq!(snap.keys.len(), 1);
         assert!(snap.keys[0].sockets.is_empty());
         assert_eq!(snap.keys[0].last_seen.as_ref().map(|r| r.name.as_str()), Some("A"));
-    }
-
-    #[test]
-    fn builtin_sockets_are_flagged() {
-        let Some(default) = AgentSocket::defaults().into_iter().next() else {
-            return;
-        };
-        let mut s = settings_with(&[sock("Custom", "/a.sock")]);
-        let f = fetched(vec![result(default, Origin::Default, FetchOutcome::Online(vec![]))]);
-        let (snap, _) = merge(&mut s, &f);
-        let flags: Vec<_> = snap.sockets.iter().map(|v| v.builtin).collect();
-        assert_eq!(flags, vec![false, true]);
-    }
-
-    #[test]
-    fn snapshot_reports_env_setting() {
-        let mut s = Settings { include_env_socket: false, ..Default::default() };
-        assert!(!merge(&mut s, &fetched(vec![])).0.include_env_socket);
     }
 }

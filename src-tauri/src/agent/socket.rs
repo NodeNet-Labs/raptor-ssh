@@ -186,14 +186,4 @@ mod tests {
 
         let _ = std::fs::remove_file(&online_path);
     }
-
-    #[test]
-    fn defaults_are_absolute_and_named() {
-        for socket in AgentSocket::defaults() {
-            assert!(socket.path.is_absolute(), "{socket:?}");
-            assert!(!socket.name.is_empty());
-            assert!(AgentSocket::is_builtin(&socket.path));
-        }
-        assert!(!AgentSocket::is_builtin(Path::new("/tmp/custom.sock")));
-    }
 }

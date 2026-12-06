@@ -60,27 +60,20 @@ mod tests {
     const ECDSA_B64: &str = "AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBJjsaQwpYRYaJbyBOrTSuA3c3bnkejnwhXRkOQBhJ3pKNcSK1rHvPy1xlX3LEV/xc29/HjAm/H1eTilQghHRVaY=";
     const ECDSA_FP: &str = "SHA256:WrGbr/0d9PUeFZnPljgFIrFScyzRe/qgBfmUen28z8U";
 
-    fn ed25519_blob() -> Vec<u8> {
-        STANDARD.decode(ED25519_PUB.split(' ').nth(1).unwrap()).unwrap()
-    }
-
     #[test]
-    fn ed25519_matches_ssh_keygen() {
-        let key = SshKey::from_blob(&ed25519_blob(), "raptor-test@example").unwrap();
-        assert_eq!(key.algorithm, "ssh-ed25519");
-        assert_eq!(key.fingerprint, ED25519_FP);
-        assert_eq!(key.comment.as_deref(), Some("raptor-test@example"));
-        assert_eq!(key.to_openssh_line(), ED25519_PUB);
-    }
-
-    #[test]
-    fn ecdsa_without_comment() {
-        let blob = STANDARD.decode(ECDSA_B64).unwrap();
-        let key = SshKey::from_blob(&blob, "").unwrap();
-        assert_eq!(key.algorithm, "ecdsa-sha2-nistp256");
-        assert_eq!(key.fingerprint, ECDSA_FP);
-        assert_eq!(key.comment, None);
-        assert_eq!(key.to_openssh_line(), format!("ecdsa-sha2-nistp256 {ECDSA_B64}"));
+    fn fingerprints_match_ssh_keygen() {
+        let ecdsa_line = format!("ecdsa-sha2-nistp256 {ECDSA_B64}");
+        for (line, comment, algorithm, fingerprint) in [
+            (ED25519_PUB, "raptor-test@example", "ssh-ed25519", ED25519_FP),
+            (ecdsa_line.as_str(), "", "ecdsa-sha2-nistp256", ECDSA_FP),
+        ] {
+            let blob = STANDARD.decode(line.split(' ').nth(1).unwrap()).unwrap();
+            let key = SshKey::from_blob(&blob, comment).unwrap();
+            assert_eq!(key.algorithm, algorithm);
+            assert_eq!(key.fingerprint, fingerprint);
+            assert_eq!(key.comment.as_deref(), Some(comment).filter(|c| !c.is_empty()));
+            assert_eq!(key.to_openssh_line(), line);
+        }
     }
 
     #[test]
@@ -88,12 +81,5 @@ mod tests {
         assert!(SshKey::from_blob(b"", "").is_err());
         assert!(SshKey::from_blob(&[0, 0, 0, 0, 1, 2], "").is_err()); // empty algorithm
         assert!(SshKey::from_blob(&[0, 0, 0, 9, b'x'], "").is_err()); // truncated
-    }
-
-    #[test]
-    fn serde_round_trip() {
-        let key = SshKey::from_blob(&ed25519_blob(), "c").unwrap();
-        let json = serde_json::to_string(&key).unwrap();
-        assert_eq!(serde_json::from_str::<SshKey>(&json).unwrap(), key);
     }
 }

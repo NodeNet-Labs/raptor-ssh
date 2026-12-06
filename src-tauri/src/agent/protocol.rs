@@ -130,12 +130,9 @@ mod tests {
     use std::io::Cursor;
 
     #[test]
-    fn parses_zero_keys() {
+    fn parses_identities() {
         assert!(parse_identities(&identities_answer(&[])).unwrap().is_empty());
-    }
 
-    #[test]
-    fn parses_multiple_keys() {
         let body = identities_answer(&[(b"blob-one", "first"), (b"blob-two", "")]);
         let ids = parse_identities(&body).unwrap();
         assert_eq!(
@@ -148,37 +145,24 @@ mod tests {
     }
 
     #[test]
-    fn rejects_truncated_reply() {
-        let body = identities_answer(&[(b"blob-one", "first")]);
-        for cut in 1..body.len() {
-            assert!(parse_identities(&body[..cut]).is_err(), "cut at {cut}");
+    fn rejects_malformed_replies() {
+        let valid = identities_answer(&[(b"blob-one", "first")]);
+        let mut inflated_count = valid.clone();
+        inflated_count[1..5].copy_from_slice(&u32::MAX.to_be_bytes());
+        let mut trailing_byte = valid.clone();
+        trailing_byte.push(0);
+
+        let mut replies = vec![Vec::new(), vec![42], inflated_count, trailing_byte];
+        replies.extend((1..valid.len()).map(|cut| valid[..cut].to_vec()));
+        for reply in replies {
+            assert!(parse_identities(&reply).is_err(), "{reply:?}");
         }
-    }
-
-    #[test]
-    fn rejects_inflated_count() {
-        let mut body = identities_answer(&[(b"blob", "c")]);
-        body[1..5].copy_from_slice(&u32::MAX.to_be_bytes());
-        assert!(parse_identities(&body).is_err());
-    }
-
-    #[test]
-    fn rejects_trailing_bytes() {
-        let mut body = identities_answer(&[(b"blob", "c")]);
-        body.push(0);
-        assert!(parse_identities(&body).is_err());
     }
 
     #[test]
     fn maps_agent_failure() {
         let err = parse_identities(&[SSH_AGENT_FAILURE]).unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
-    }
-
-    #[test]
-    fn rejects_unexpected_type() {
-        assert!(parse_identities(&[42]).is_err());
-        assert!(parse_identities(&[]).is_err());
     }
 
     #[test]

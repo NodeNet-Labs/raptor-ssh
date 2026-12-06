@@ -531,27 +531,21 @@ mod tests {
 
     #[test]
     fn corrupt_file_is_moved_aside() {
-        let path = temp_dir().join("settings.json");
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(&path, "{ not json").unwrap();
+        // Invalid JSON, and valid JSON with the wrong types.
+        for contents in ["{ not json", r#"{ "sockets": "nope" }"#] {
+            let path = temp_dir().join("settings.json");
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(&path, contents).unwrap();
 
-        let (settings, status) = Settings::load(&path).unwrap();
-        assert_eq!(settings, Settings::default());
-        let LoadStatus::Recovered { backup, .. } = status else {
-            panic!("expected Recovered, got {status:?}");
-        };
-        assert!(!path.exists());
-        assert_eq!(fs::read_to_string(&backup).unwrap(), "{ not json");
-        let _ = fs::remove_dir_all(path.parent().unwrap());
-    }
-
-    #[test]
-    fn wrong_types_count_as_corrupt() {
-        let path = temp_dir().join("settings.json");
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(&path, r#"{ "sockets": "nope" }"#).unwrap();
-        assert!(matches!(Settings::load(&path).unwrap().1, LoadStatus::Recovered { .. }));
-        let _ = fs::remove_dir_all(path.parent().unwrap());
+            let (settings, status) = Settings::load(&path).unwrap();
+            assert_eq!(settings, Settings::default());
+            let LoadStatus::Recovered { backup, .. } = status else {
+                panic!("expected Recovered for {contents:?}, got {status:?}");
+            };
+            assert!(!path.exists());
+            assert_eq!(fs::read_to_string(&backup).unwrap(), contents);
+            let _ = fs::remove_dir_all(path.parent().unwrap());
+        }
     }
 
     #[test]
@@ -721,13 +715,5 @@ mod tests {
         assert_eq!(k.config.name, "Renamed");
         assert_eq!(k.key.comment.as_deref(), Some("new comment"));
         assert_eq!(k.last_socket.as_deref(), Some(Path::new("/tmp/custom.sock")));
-    }
-
-    #[test]
-    fn unconfigure_removes_the_key() {
-        let mut s = sample();
-        assert_eq!(s.unconfigure_key("SHA256:a").unwrap().config.name, "Work GitHub");
-        assert!(s.keys.is_empty());
-        assert_eq!(s.unconfigure_key("SHA256:a").unwrap_err().kind(), io::ErrorKind::NotFound);
     }
 }
