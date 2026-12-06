@@ -10,18 +10,6 @@ use crate::settings::AgentSocket;
 const IO_TIMEOUT: Duration = Duration::from_secs(2);
 
 impl AgentSocket {
-    /// The subset of `sockets` that currently accept connections.
-    pub fn discover(sockets: &[Self]) -> Vec<Self> {
-        sockets.iter().filter(|s| s.is_online()).cloned().collect()
-    }
-
-    /// Whether an agent is listening. A leftover socket file from a closed
-    /// password manager exists on disk but refuses connections, so this
-    /// connects rather than checking the path.
-    pub fn is_online(&self) -> bool {
-        self.connect().is_ok()
-    }
-
     /// Ask the agent for its public keys. Always goes to the socket; never cached.
     pub fn fetch_keys(&self) -> io::Result<Vec<SshKey>> {
         let mut stream = self.connect()?;
@@ -60,7 +48,7 @@ mod tests {
     }
 
     /// Spawn a fake agent that answers every identities request with `reply`.
-    /// Connections that close without sending anything (like `is_online`) are ignored.
+    /// Connections that close without sending anything are ignored.
     fn spawn_fake_agent(path: &Path, reply: Vec<u8>) {
         let listener = UnixListener::bind(path).unwrap();
         thread::spawn(move || {
@@ -91,8 +79,6 @@ mod tests {
         spawn_fake_agent(&path, identities_answer(&[(&blob, "work"), (&blob, "")]));
 
         let socket = AgentSocket::new("Fake", &path);
-        assert!(socket.is_online());
-
         let keys = socket.fetch_keys().unwrap();
         assert_eq!(keys.len(), 2);
         assert_eq!(keys[0].algorithm, "ssh-ed25519");
@@ -106,31 +92,18 @@ mod tests {
     #[test]
     fn missing_and_stale_sockets_are_offline() {
         let missing = AgentSocket::new("Missing", temp_socket_path("missing"));
-        assert!(!missing.is_online());
-        assert!(missing.fetch_keys().is_err());
+        let e = missing.fetch_keys().unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::NotFound);
 
         // Bind then drop: the file stays on disk but nothing is listening.
         let stale_path = temp_socket_path("stale");
         drop(UnixListener::bind(&stale_path).unwrap());
         assert!(stale_path.exists());
-        assert!(!AgentSocket::new("Stale", &stale_path).is_online());
+        let e = AgentSocket::new("Stale", &stale_path)
+            .fetch_keys()
+            .unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::ConnectionRefused);
 
         let _ = std::fs::remove_file(&stale_path);
-    }
-
-    #[test]
-    fn discover_keeps_only_online_sockets() {
-        let online_path = temp_socket_path("online");
-        spawn_fake_agent(&online_path, identities_answer(&[]));
-
-        let online = AgentSocket::new("Online", &online_path);
-        let offline = AgentSocket::new("Offline", temp_socket_path("offline"));
-
-        assert_eq!(
-            AgentSocket::discover(&[offline, online.clone()]),
-            vec![online]
-        );
-
-        let _ = std::fs::remove_file(&online_path);
     }
 }
