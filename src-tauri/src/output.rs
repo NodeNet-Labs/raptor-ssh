@@ -20,7 +20,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::Serialize;
 
 use crate::fsutil::{ensure_dir, write_atomic, write_if_changed};
-use crate::settings::{ConfiguredKey, RESERVED_OPTIONS, Settings};
+use crate::keys::RESERVED_OPTIONS;
+use crate::settings::{ConfiguredKey, Settings};
 
 const DIR_MODE: u32 = 0o700;
 const CONFIG_MODE: u32 = 0o600;

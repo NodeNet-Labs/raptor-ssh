@@ -2,6 +2,7 @@ pub mod agent;
 mod commands;
 mod fsutil;
 pub mod inventory;
+mod keys;
 pub mod output;
 pub mod settings;
 mod sockets;
