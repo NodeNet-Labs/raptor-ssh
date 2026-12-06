@@ -20,7 +20,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::agent::{AgentSocket, SshKey};
+use raptor_agents::{AgentSocket, SshKey};
 
 use file::LoadStatus;
 pub use store::SettingsStore;

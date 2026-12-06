@@ -405,9 +405,9 @@ fn utc_stamp(unix_secs: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::agent::AgentSocket;
     use crate::settings::KeyConfig;
     use crate::settings::testutil::{config, key};
+    use raptor_agents::AgentSocket;
     use std::os::unix::fs::symlink;
 
     fn layout() -> Layout {

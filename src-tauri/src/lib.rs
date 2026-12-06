@@ -1,4 +1,3 @@
-mod agent;
 mod app;
 mod commands;
 mod fsutil;

@@ -3,8 +3,8 @@ use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::Duration;
 
-use super::SshKey;
-use super::protocol;
+use crate::SshKey;
+use crate::protocol;
 
 /// How long to wait on a socket before treating the agent as hung.
 const IO_TIMEOUT: Duration = Duration::from_secs(2);
@@ -29,7 +29,7 @@ fn connect(path: &Path) -> io::Result<UnixStream> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::agent::protocol::testutil::{frame, identities_answer, put_string};
+    use crate::protocol::testutil::{frame, identities_answer, put_string};
     use std::io::{Read, Write};
     use std::os::unix::net::UnixListener;
     use std::path::PathBuf;

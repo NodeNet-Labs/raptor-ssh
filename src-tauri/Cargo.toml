@@ -5,7 +5,8 @@ description = "A lightweight and fast SSH application."
 authors = ["you"]
 edition = "2024"
 
-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+[workspace]
+members = ["crates/*"]
 
 [lib]
 # The `_lib` suffix may seem redundant but it is necessary
@@ -22,8 +23,7 @@ tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sha2 = "0.11.3"
-base64 = "0.23.1"
+raptor-agents = { path = "crates/raptor-agents" }
 dirs = "7.0.0"
 thiserror = "2.0.21"
 

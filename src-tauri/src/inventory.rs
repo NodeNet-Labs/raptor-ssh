@@ -13,9 +13,9 @@ use std::thread;
 
 use serde::Serialize;
 
-use crate::agent::{self, AgentSocket, SshKey};
 use crate::fsutil::unix_now;
 use crate::settings::{KeyConfig, Settings};
+use raptor_agents::{AgentSocket, SshKey, fetch_keys};
 
 /// Why a socket is being checked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -155,7 +155,7 @@ pub fn current_targets(settings: &Settings) -> Vec<Target> {
 }
 
 fn fetch(socket: &AgentSocket) -> FetchOutcome {
-    match agent::fetch_keys(&socket.path) {
+    match fetch_keys(&socket.path) {
         Ok(keys) => FetchOutcome::Online(keys),
         Err(e)
             if matches!(

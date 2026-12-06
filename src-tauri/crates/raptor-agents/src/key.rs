@@ -5,7 +5,7 @@ use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::protocol;
+use crate::protocol;
 
 /// A public key as reported by an SSH agent.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

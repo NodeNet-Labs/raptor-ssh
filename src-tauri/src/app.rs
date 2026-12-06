@@ -15,11 +15,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::{Duration, Instant};
 
-use crate::agent::{AgentSocket, SshKey};
 use crate::fsutil::expand_tilde;
 use crate::inventory::{self, Fetched, Inventory};
 use crate::output::{self, IncludeOutcome, Layout};
 use crate::settings::{self, KeyConfig, Settings, SettingsStore};
+use raptor_agents::{AgentSocket, SshKey};
 
 pub use snapshot::Snapshot;
 

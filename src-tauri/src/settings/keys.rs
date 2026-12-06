@@ -3,8 +3,8 @@
 
 use std::path::PathBuf;
 
-use crate::agent::SshKey;
 use crate::settings::{ConfiguredKey, Error, KeyConfig, Settings};
+use raptor_agents::SshKey;
 
 /// ssh_config keywords (lowercase) that have a dedicated field or are always
 /// written by the app, so they may not be set through [`KeyConfig::options`].
