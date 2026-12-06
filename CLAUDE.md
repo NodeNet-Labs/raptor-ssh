@@ -37,22 +37,29 @@ their serde shape changes the settings file format.
 
 ### raptor-core
 - `settings`: the persistent state in `<config dir>/raptor-ssh/settings.json`
-  (`Settings`: `prefs`, sockets, configured keys), the edit rules, loading
-  and atomic saving, and `SettingsStore` (the one in-memory copy). Everything
-  the app stores permanently lives here.
+  (`Settings`: `prefs`, custom sockets, configured keys), the edit rules,
+  loading (`Settings::open`) and atomic saving. Everything the app stores
+  permanently lives here. Only the app writes the file: one that won't parse
+  is moved aside and the app starts from defaults; one that can't be read
+  turns saving and ssh file generation off for the session.
 - `files`: atomic writes, directory creation, Unix permissions (no-op
   elsewhere), `~` expansion, the clock.
-- `inventory`: merges the settings with what the agents report right now.
+- `inventory`: the agents' side of a refresh: which sockets to check (the
+  built-in locations, never stored; custom sockets; `$SSH_AUTH_SOCK`),
+  checking them in parallel, and merging what they report into the settings.
+- `view`: `AppView`, everything the UI renders, built from the settings and
+  the last check.
 - `output`: renders and writes the generated ssh files; `~/.ssh/config`
   Include detection and insertion.
-- `app`: `App`, the state machine behind every command (refresh, edits,
-  events), and `AppView`, everything the UI renders.
+- `app`: `App`, behind every command: one `Mutex<State>` (settings and last
+  check), held for the whole of each command so commands never interleave.
 
 ## Conventions
-- The frontend receives one `AppView` after every change (returned by the
-  command and emitted as `view-updated`). It holds no state of its own.
-- I/O is kept at the edges: `inventory::view`/`update` and `output::render`
-  are pure and carry the bulk of the tests.
+- Every command returns the new `AppView`; the backend never pushes events.
+  The frontend decides when to refresh (at launch if enabled, and the Refresh
+  button) and holds no state of its own.
+- I/O is kept at the edges: `inventory::update`, `view::build` (apart from
+  reading `~/.ssh/config`) and `output::render` carry the bulk of the tests.
 - Error messages shown in the UI are full sentences built in `raptor-core`.
 - Platform differences go behind `cfg` inside the module that owns them
   (`transport`, `locations`, `files`), never spread through callers.
