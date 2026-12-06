@@ -1,9 +1,47 @@
-//! Small file, path and time helpers shared by settings, generated output and the app.
+//! The settings file, and small file, path and time helpers shared by
+//! settings, generated output and the app.
 
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+/// `settings.json`. Created on startup and never serialized.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SettingsFile {
+    path: PathBuf,
+}
+
+impl SettingsFile {
+    pub fn new(path: PathBuf) -> Self {
+        Self { path }
+    }
+
+    /// The file's content; `None` if it doesn't exist.
+    pub fn read(&self) -> io::Result<Option<Vec<u8>>> {
+        match fs::read(&self.path) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Replace the file atomically, creating its folder if needed. Does
+    /// nothing if it already holds exactly `bytes`.
+    pub fn save(&self, bytes: &[u8]) -> io::Result<()> {
+        if let Some(dir) = self.path.parent() {
+            fs::create_dir_all(dir)?;
+        }
+        write_if_changed(&self.path, bytes, None)
+    }
+
+    /// Move the file to `<name>.bak-<unix time>`, and return that path.
+    pub fn backup(&self) -> io::Result<PathBuf> {
+        let backup = with_suffix(&self.path, &format!(".bak-{}", unix_now()));
+        fs::rename(&self.path, &backup)?;
+        Ok(backup)
+    }
+}
 
 /// Write via a temp file in the same directory, then rename over `path`, so
 /// readers never see a half-written file. `mode` sets the permissions.
@@ -26,11 +64,11 @@ pub fn write_atomic(path: &Path, bytes: &[u8], mode: Option<u32>) -> io::Result<
 
 /// Like [`write_atomic`], but does nothing if the file already has exactly
 /// this content.
-pub fn write_if_changed(path: &Path, bytes: &[u8], mode: u32) -> io::Result<()> {
+pub fn write_if_changed(path: &Path, bytes: &[u8], mode: Option<u32>) -> io::Result<()> {
     match fs::read(path) {
         Ok(existing) if existing == bytes => Ok(()),
-        Ok(_) => write_atomic(path, bytes, Some(mode)),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => write_atomic(path, bytes, Some(mode)),
+        Ok(_) => write_atomic(path, bytes, mode),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => write_atomic(path, bytes, mode),
         Err(e) => Err(e),
     }
 }

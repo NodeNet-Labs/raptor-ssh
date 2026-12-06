@@ -18,7 +18,6 @@ use raptor_agents::{AgentSocket, SshKey};
 
 pub struct App {
     state: Mutex<State>,
-    settings_path: PathBuf,
     /// Where the generated ssh files go; `None` if home is unknown.
     layout: Option<Layout>,
     /// A problem loading the settings file, to show once at startup.
@@ -35,13 +34,12 @@ struct State {
 impl App {
     /// Fails only if the settings file can't be read or moved aside.
     pub fn open(settings_path: PathBuf, layout: Option<Layout>) -> Result<Self, String> {
-        let (settings, settings_warning) = Settings::open(&settings_path)?;
+        let (settings, settings_warning) = Settings::open(settings_path)?;
         Ok(Self {
             state: Mutex::new(State {
                 settings,
                 fetched: None,
             }),
-            settings_path,
             layout,
             settings_warning,
         })
@@ -139,7 +137,7 @@ impl App {
         let changed = inventory::update(&mut state.settings, &fetched);
         state.fetched = Some(fetched);
         let save_error = if changed {
-            self.save(&state.settings).err()
+            state.settings.save().err()
         } else {
             None
         };
@@ -157,15 +155,9 @@ impl App {
     ) -> Result<(), String> {
         let mut next = state.settings.clone();
         edit(&mut next).map_err(|e| e.to_string())?;
-        self.save(&next)?;
+        next.save()?;
         state.settings = next;
         Ok(())
-    }
-
-    fn save(&self, settings: &Settings) -> Result<(), String> {
-        settings
-            .save(&self.settings_path)
-            .map_err(|e| format!("Couldn't save settings: {e}"))
     }
 
     /// Write the ssh files and return the view, with any error writing them.

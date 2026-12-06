@@ -158,10 +158,10 @@ pub fn write(rendered: &Rendered, layout: &Layout) -> io::Result<()> {
     write_if_changed(
         &layout.config_path(),
         rendered.config.as_bytes(),
-        CONFIG_MODE,
+        Some(CONFIG_MODE),
     )?;
     for (stem, content) in &rendered.keys {
-        write_if_changed(&layout.pub_path(stem), content.as_bytes(), PUB_MODE)?;
+        write_if_changed(&layout.pub_path(stem), content.as_bytes(), Some(PUB_MODE))?;
     }
 
     let keep: HashSet<&str> = rendered.keys.keys().map(String::as_str).collect();

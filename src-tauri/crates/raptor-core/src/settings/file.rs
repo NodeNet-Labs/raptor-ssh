@@ -1,11 +1,10 @@
 //! Reading and writing `settings.json`.
 
-use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use super::Settings;
-use crate::files::{unix_now, with_suffix, write_atomic};
+use crate::files::SettingsFile;
 use raptor_agents::AgentSocket;
 
 impl Settings {
@@ -17,17 +16,18 @@ impl Settings {
     /// Load the settings from `path`, with a warning for the user if they had
     /// to be reset. Fails only if the file can't be read and can't be moved
     /// aside either.
-    pub fn open(path: &Path) -> Result<(Self, Option<String>), String> {
-        Self::load(path).map_err(|e| format!("Couldn't load settings from {}: {e}", path.display()))
+    pub fn open(path: PathBuf) -> Result<(Self, Option<String>), String> {
+        Self::load(SettingsFile::new(path.clone()))
+            .map_err(|e| format!("Couldn't load settings from {}: {e}", path.display()))
     }
 
     /// A missing file gives the defaults. A file that can't be read or won't
-    /// parse is renamed to `settings.json.bak-<time>` so the defaults can be
-    /// saved in its place without losing it.
-    fn load(path: &Path) -> io::Result<(Self, Option<String>)> {
-        let parsed = match fs::read(path) {
-            Ok(bytes) => serde_json::from_slice::<Self>(&bytes).map_err(|e| e.to_string()),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok((Self::default(), None)),
+    /// parse is backed up so the defaults can be saved in its place without
+    /// losing it.
+    fn load(file: SettingsFile) -> io::Result<(Self, Option<String>)> {
+        let parsed = match file.read() {
+            Ok(Some(bytes)) => serde_json::from_slice::<Self>(&bytes).map_err(|e| e.to_string()),
+            Ok(None) => return Ok((Self::empty(file), None)),
             Err(e) => Err(e.to_string()),
         };
         match parsed {
@@ -36,43 +36,51 @@ impl Settings {
                 settings
                     .sockets
                     .retain(|s| !AgentSocket::is_builtin(&s.path));
-                Ok((settings, None))
+                Ok((Self { file, ..settings }, None))
             }
             Err(e) => {
-                let backup = with_suffix(path, &format!(".bak-{}", unix_now()));
-                fs::rename(path, &backup)?;
+                let backup = file.backup()?;
                 let warning = format!(
                     "Your settings file couldn't be read ({e}). It was moved to {} and your \
                      settings were reset.",
                     backup.display()
                 );
-                Ok((Self::default(), Some(warning)))
+                Ok((Self::empty(file), Some(warning)))
             }
         }
     }
 
-    /// Write atomically: a temp file in the same directory, then rename.
-    pub fn save(&self, path: &Path) -> io::Result<()> {
-        if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir)?;
+    /// The defaults, to be saved to `file`.
+    fn empty(file: SettingsFile) -> Self {
+        Self {
+            file,
+            ..Self::default()
         }
-        let mut json = serde_json::to_vec_pretty(self).map_err(io::Error::other)?;
+    }
+
+    /// Write the file, unless it already holds exactly these settings.
+    pub fn save(&self) -> Result<(), String> {
+        let mut json = serde_json::to_vec_pretty(self).expect("settings serialize to JSON");
         json.push(b'\n');
-        write_atomic(path, &json, None)
+        self.file
+            .save(&json)
+            .map_err(|e| format!("Couldn't save settings: {e}"))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::files::with_suffix;
     use crate::settings::testutil::{self, config, sample};
+    use std::fs;
 
     #[test]
     fn missing_file_gives_defaults_without_writing() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("settings.json");
-        let (settings, warning) = Settings::load(&path).unwrap();
-        assert_eq!(settings, Settings::default());
+        let (settings, warning) = Settings::open(path.clone()).unwrap();
+        assert_eq!(settings, Settings::empty(SettingsFile::new(path.clone())));
         assert_eq!(warning, None);
         assert!(!path.exists());
     }
@@ -81,11 +89,12 @@ mod tests {
     fn save_then_load_round_trips() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("nested").join("settings.json");
-        let settings = sample();
-        settings.save(&path).unwrap();
+        let mut settings = sample();
+        settings.file = SettingsFile::new(path.clone());
+        settings.save().unwrap();
 
         assert!(!with_suffix(&path, ".tmp").exists());
-        let (loaded, warning) = Settings::load(&path).unwrap();
+        let (loaded, warning) = Settings::open(path).unwrap();
         assert_eq!(warning, None);
         assert_eq!(loaded, settings);
     }
@@ -122,7 +131,7 @@ mod tests {
         )
         .unwrap();
 
-        let (settings, warning) = Settings::load(&path).unwrap();
+        let (settings, warning) = Settings::open(path).unwrap();
         assert_eq!(warning, None);
         assert!(settings.prefs.include_env_socket);
         assert!(settings.prefs.refresh_on_launch);
@@ -143,7 +152,7 @@ mod tests {
         ] });
         fs::write(&path, contents.to_string()).unwrap();
 
-        let (settings, _) = Settings::load(&path).unwrap();
+        let (settings, _) = Settings::open(path).unwrap();
         assert_eq!(
             settings.sockets,
             [AgentSocket::new("Custom", "/tmp/custom.sock")]
@@ -158,8 +167,12 @@ mod tests {
             let path = dir.path().join("settings.json");
             fs::write(&path, contents).unwrap();
 
-            let (settings, warning) = Settings::load(&path).unwrap();
-            assert_eq!(settings, Settings::default(), "{contents:?}");
+            let (settings, warning) = Settings::open(path.clone()).unwrap();
+            assert_eq!(
+                settings,
+                Settings::empty(SettingsFile::new(path.clone())),
+                "{contents:?}"
+            );
             assert!(warning.is_some(), "{contents:?}");
             assert!(!path.exists(), "{contents:?}");
             let backup = fs::read_dir(dir.path()).unwrap().next().unwrap().unwrap();
@@ -184,7 +197,7 @@ mod tests {
         fs::set_permissions(&path, fs::Permissions::from_mode(0o000)).unwrap();
         fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o500)).unwrap();
 
-        let opened = Settings::open(&path);
+        let opened = Settings::open(path);
         fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700)).unwrap();
         assert!(opened.is_err());
     }
