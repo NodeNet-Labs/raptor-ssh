@@ -138,6 +138,7 @@ mod tests {
     #[test]
     fn json_shape_is_flat_and_skips_empty_fields() {
         let json = serde_json::to_value(sample()).unwrap();
+        assert_eq!(json["refresh_on_launch"], true);
         let socket = &json["sockets"][0];
         assert_eq!(socket["name"], "Custom");
         assert_eq!(socket["enabled"], true);
@@ -170,9 +171,9 @@ mod tests {
         let (settings, status) = Settings::load(&path).unwrap();
         assert_eq!(status, LoadStatus::Loaded);
         assert_eq!(settings.version, CURRENT_VERSION);
-        assert!(settings.include_env_socket);
-        assert!(settings.refresh_on_launch);
-        assert!(!settings.refresh_on_focus);
+        assert!(settings.prefs.include_env_socket);
+        assert!(settings.prefs.refresh_on_launch);
+        assert!(!settings.prefs.refresh_on_focus);
         assert!(settings.sockets[0].enabled);
     }
 

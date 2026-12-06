@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 use crate::files::expand_tilde;
 use crate::inventory::{self, Fetched, Inventory};
 use crate::output::{self, IncludeOutcome, Layout};
-use crate::settings::{self, KeyConfig, Settings, SettingsStore};
+use crate::settings::{self, KeyConfig, Prefs, Settings, SettingsStore};
 use raptor_agents::{AgentSocket, SshKey};
 
 pub use view::AppView;
@@ -93,12 +93,8 @@ impl App {
         self.settings.warning()
     }
 
-    pub fn refresh_on_launch(&self) -> bool {
-        self.settings.read(|s| s.refresh_on_launch)
-    }
-
-    pub fn refresh_on_focus(&self) -> bool {
-        self.settings.read(|s| s.refresh_on_focus)
+    pub fn prefs(&self) -> Prefs {
+        self.settings.read(|s| s.prefs.clone())
     }
 
     /// Check all sockets, merge, save if needed, store and emit. Blocking.
@@ -177,14 +173,6 @@ impl App {
         Ok(self.refresh())
     }
 
-    pub fn set_include_env_socket(&self, include: bool) -> Result<AppView, String> {
-        self.update_settings(|s| {
-            s.include_env_socket = include;
-            Ok(())
-        })?;
-        Ok(self.refresh())
-    }
-
     /// Create or update a key's settings. An unconfigured key must currently
     /// be online (it only exists in the live view).
     pub fn configure_key(&self, fingerprint: &str, config: KeyConfig) -> Result<AppView, String> {
@@ -201,28 +189,20 @@ impl App {
         Ok(self.remerge())
     }
 
-    pub fn set_hide_include_prompt(&self, hide: bool) -> Result<AppView, String> {
+    /// Replace the app's options. Turning the `$SSH_AUTH_SOCK` check on or
+    /// off changes which agents are listed, so that checks them again.
+    pub fn set_prefs(&self, prefs: Prefs) -> Result<AppView, String> {
+        let mut env_socket_changed = false;
         self.update_settings(|s| {
-            s.hide_include_prompt = hide;
+            env_socket_changed = s.prefs.include_env_socket != prefs.include_env_socket;
+            s.prefs = prefs;
             Ok(())
         })?;
-        Ok(self.remerge())
-    }
-
-    pub fn set_refresh_on_launch(&self, enabled: bool) -> Result<AppView, String> {
-        self.update_settings(|s| {
-            s.refresh_on_launch = enabled;
-            Ok(())
-        })?;
-        Ok(self.remerge())
-    }
-
-    pub fn set_refresh_on_focus(&self, enabled: bool) -> Result<AppView, String> {
-        self.update_settings(|s| {
-            s.refresh_on_focus = enabled;
-            Ok(())
-        })?;
-        Ok(self.remerge())
+        Ok(if env_socket_changed {
+            self.refresh()
+        } else {
+            self.remerge()
+        })
     }
 
     /// Add the Include line to the top of `~/.ssh/config`, after backing it up.
@@ -373,7 +353,11 @@ mod tests {
             Some(layout.clone()),
             Box::new(|_| {}),
         );
-        assert!(app.set_hide_include_prompt(true).is_err());
+        let prefs = Prefs {
+            hide_include_prompt: true,
+            ..Prefs::default()
+        };
+        assert!(app.set_prefs(prefs).is_err());
         assert_eq!(fs::read_to_string(&settings_path).unwrap(), "{ not json");
         assert_eq!(
             fs::read_to_string(layout.config_path()).unwrap(),
@@ -410,8 +394,8 @@ mod tests {
         assert_eq!(key["config"]["name"], "Work GitHub");
         assert_eq!(key["pub_path"], "~/.ssh/raptor-ssh/keys/work-github.pub");
         assert_eq!(json["output"]["config_path"], "~/.ssh/raptor-ssh/config");
-        assert_eq!(json["output"]["hide_include_prompt"], false);
-        assert_eq!(json["include_env_socket"], true);
+        assert_eq!(json["prefs"]["hide_include_prompt"], false);
+        assert_eq!(json["prefs"]["include_env_socket"], true);
         assert_eq!(json["refreshed_at"], serde_json::Value::Null);
     }
 }

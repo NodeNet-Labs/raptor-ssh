@@ -163,7 +163,7 @@ mod tests {
         assert!(
             store
                 .update(|s| {
-                    s.hide_include_prompt = true;
+                    s.prefs.hide_include_prompt = true;
                     Ok(())
                 })
                 .is_err()
@@ -178,11 +178,11 @@ mod tests {
         let store = SettingsStore::open(Ok(path.clone()));
 
         let result = store.update(|s| {
-            s.hide_include_prompt = true;
+            s.prefs.hide_include_prompt = true;
             Err(Error::Invalid("rejected".into()))
         });
         assert_eq!(result.err().as_deref(), Some("rejected"));
-        assert!(!store.read(|s| s.hide_include_prompt));
+        assert!(!store.read(|s| s.prefs.hide_include_prompt));
         assert!(!path.exists());
     }
 
@@ -195,7 +195,7 @@ mod tests {
         // A directory where the file should be makes every save fail.
         fs::create_dir(&path).unwrap();
         let synced = store.sync(|s| {
-            s.hide_include_prompt = true;
+            s.prefs.hide_include_prompt = true;
             true
         });
         assert!(synced.saved.is_err());

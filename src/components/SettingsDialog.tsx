@@ -13,7 +13,7 @@ interface Props {
 
 /** Agents (sockets), automatic refresh, and the generated ssh config. */
 export function SettingsDialog({ appView, apply, onOpenInclude, onClose }: Props) {
-  const { output } = appView;
+  const { output, prefs } = appView;
   const { busy, error, run } = useAction(apply);
   const [editing, setEditing] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
@@ -75,9 +75,9 @@ export function SettingsDialog({ appView, apply, onOpenInclude, onClose }: Props
             type="checkbox"
             role="switch"
             className="switch"
-            checked={appView.include_env_socket}
+            checked={prefs.include_env_socket}
             disabled={busy}
-            onChange={(e) => run(() => api.setIncludeEnvSocket(e.target.checked))}
+            onChange={(e) => run(() => api.setPrefs({ ...prefs, include_env_socket: e.target.checked }))}
           />
           <span>
             Also check <code>$SSH_AUTH_SOCK</code>
@@ -122,9 +122,9 @@ export function SettingsDialog({ appView, apply, onOpenInclude, onClose }: Props
               type="checkbox"
               role="switch"
               className="switch"
-              checked={appView.refresh_on_launch}
+              checked={prefs.refresh_on_launch}
               disabled={busy}
-              onChange={(e) => run(() => api.setRefreshOnLaunch(e.target.checked))}
+              onChange={(e) => run(() => api.setPrefs({ ...prefs, refresh_on_launch: e.target.checked }))}
             />
             <span>
               Check agents when the app opens
@@ -136,9 +136,9 @@ export function SettingsDialog({ appView, apply, onOpenInclude, onClose }: Props
               type="checkbox"
               role="switch"
               className="switch"
-              checked={appView.refresh_on_focus}
+              checked={prefs.refresh_on_focus}
               disabled={busy}
-              onChange={(e) => run(() => api.setRefreshOnFocus(e.target.checked))}
+              onChange={(e) => run(() => api.setPrefs({ ...prefs, refresh_on_focus: e.target.checked }))}
             />
             <span>
               Check agents when the window is focused
@@ -173,9 +173,9 @@ export function SettingsDialog({ appView, apply, onOpenInclude, onClose }: Props
               type="checkbox"
               role="switch"
               className="switch"
-              checked={!output.hide_include_prompt}
+              checked={!prefs.hide_include_prompt}
               disabled={busy}
-              onChange={(e) => run(() => api.setHideIncludePrompt(!e.target.checked))}
+              onChange={(e) => run(() => api.setPrefs({ ...prefs, hide_include_prompt: !e.target.checked }))}
             />
             <span>
               Offer to set up the Include after saving a key

@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use raptor_core::{App, AppEvent, AppView, IncludeOutcome, KeyConfig, Layout, Settings};
+use raptor_core::{App, AppEvent, AppView, IncludeOutcome, KeyConfig, Layout, Prefs, Settings};
 
 pub const VIEW_EVENT: &str = "view-updated";
 /// Sent when a socket check begins (not for re-merges); the next
@@ -33,7 +33,7 @@ fn emit(handle: &AppHandle, event: AppEvent) {
 /// background, debounced.
 pub fn on_focus(app: &AppHandle) {
     match app.try_state::<App>() {
-        Some(state) if state.refresh_on_focus() => {}
+        Some(state) if state.prefs().refresh_on_focus => {}
         _ => return,
     }
     let app = app.clone();
@@ -44,7 +44,7 @@ pub fn on_focus(app: &AppHandle) {
 /// if enabled in the settings, else show the saved keys unchecked.
 pub fn on_launch(app: &AppHandle) {
     let state = app.state::<App>();
-    if !state.refresh_on_launch() {
+    if !state.prefs().refresh_on_launch {
         state.show_unchecked();
         return;
     }
@@ -108,11 +108,6 @@ pub async fn remove_socket(app: AppHandle, path: PathBuf) -> Result<AppView, Str
 }
 
 #[tauri::command(rename_all = "snake_case")]
-pub async fn set_include_env_socket(app: AppHandle, include: bool) -> Result<AppView, String> {
-    blocking(app, move |state| state.set_include_env_socket(include)).await
-}
-
-#[tauri::command(rename_all = "snake_case")]
 pub async fn configure_key(
     app: AppHandle,
     fingerprint: String,
@@ -127,18 +122,8 @@ pub async fn unconfigure_key(app: AppHandle, fingerprint: String) -> Result<AppV
 }
 
 #[tauri::command(rename_all = "snake_case")]
-pub async fn set_hide_include_prompt(app: AppHandle, hide: bool) -> Result<AppView, String> {
-    blocking(app, move |state| state.set_hide_include_prompt(hide)).await
-}
-
-#[tauri::command(rename_all = "snake_case")]
-pub async fn set_refresh_on_launch(app: AppHandle, enabled: bool) -> Result<AppView, String> {
-    blocking(app, move |state| state.set_refresh_on_launch(enabled)).await
-}
-
-#[tauri::command(rename_all = "snake_case")]
-pub async fn set_refresh_on_focus(app: AppHandle, enabled: bool) -> Result<AppView, String> {
-    blocking(app, move |state| state.set_refresh_on_focus(enabled)).await
+pub async fn set_prefs(app: AppHandle, prefs: Prefs) -> Result<AppView, String> {
+    blocking(app, move |state| state.set_prefs(prefs)).await
 }
 
 #[derive(Serialize)]

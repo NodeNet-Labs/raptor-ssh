@@ -4,7 +4,7 @@ use serde::Serialize;
 
 use crate::inventory::{Inventory, KeyView, SocketView};
 use crate::output::{self, Layout, OutputStatus};
-use crate::settings::Settings;
+use crate::settings::{Prefs, Settings};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct AppView {
@@ -14,11 +14,7 @@ pub struct AppView {
     /// Unix seconds of the last socket check; `None` if the agents haven't
     /// been checked yet.
     pub refreshed_at: Option<u64>,
-    /// Current value of the setting; the env socket is absent when false.
-    pub include_env_socket: bool,
-    /// Current values of the automatic refresh settings.
-    pub refresh_on_launch: bool,
-    pub refresh_on_focus: bool,
+    pub prefs: Prefs,
     /// Generated files and `~/.ssh/config` status.
     pub output: OutputStatus,
 }
@@ -57,22 +53,15 @@ pub fn build(
         sockets: inventory.sockets,
         keys,
         refreshed_at: inventory.refreshed_at,
-        include_env_socket: settings.include_env_socket,
-        refresh_on_launch: settings.refresh_on_launch,
-        refresh_on_focus: settings.refresh_on_focus,
-        output: output_status(settings, layout, error),
+        prefs: settings.prefs.clone(),
+        output: output_status(layout, error),
     }
 }
 
-fn output_status(
-    settings: &Settings,
-    layout: Option<&Layout>,
-    error: Option<String>,
-) -> OutputStatus {
+fn output_status(layout: Option<&Layout>, error: Option<String>) -> OutputStatus {
     let Some(layout) = layout else {
         return OutputStatus {
             error: Some("Couldn't find your home folder, so no ssh files can be written.".into()),
-            hide_include_prompt: settings.hide_include_prompt,
             ..Default::default()
         };
     };
@@ -81,6 +70,5 @@ fn output_status(
         include_line: layout.include_line(),
         included: output::include_status(layout),
         error,
-        hide_include_prompt: settings.hide_include_prompt,
     }
 }

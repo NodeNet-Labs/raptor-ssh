@@ -24,12 +24,9 @@ pub fn run() {
             commands::update_socket,
             commands::set_socket_enabled,
             commands::remove_socket,
-            commands::set_include_env_socket,
             commands::configure_key,
             commands::unconfigure_key,
-            commands::set_hide_include_prompt,
-            commands::set_refresh_on_launch,
-            commands::set_refresh_on_focus,
+            commands::set_prefs,
             commands::add_include,
         ])
         .run(tauri::generate_context!())

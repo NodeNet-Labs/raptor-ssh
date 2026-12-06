@@ -19,7 +19,7 @@ export default function App() {
 
   // After saving a key, offer the Include line until it's set up (or hidden).
   const promptForInclude = (saved: AppView) => {
-    if (saved.output.included === false && !saved.output.hide_include_prompt) setIncludeOpen(true);
+    if (saved.output.included === false && !saved.prefs.hide_include_prompt) setIncludeOpen(true);
   };
 
   const loaded = appView != null;
@@ -150,7 +150,7 @@ export default function App() {
       )}
       {/* Rendered last so it stacks above Settings when opened from there. */}
       {includeOpen && appView && (
-        <IncludeDialog output={appView.output} apply={apply} onClose={() => setIncludeOpen(false)} />
+        <IncludeDialog output={appView.output} prefs={appView.prefs} apply={apply} onClose={() => setIncludeOpen(false)} />
       )}
     </div>
   );

@@ -313,7 +313,6 @@ pub struct OutputStatus {
     pub included: Option<bool>,
     /// Last failure saving the settings or writing the generated files.
     pub error: Option<String>,
-    pub hide_include_prompt: bool,
 }
 
 // ---- helpers ----

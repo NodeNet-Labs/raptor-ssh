@@ -47,6 +47,16 @@ export type SocketStatus =
   | { state: "disabled" }
   | { state: "unchecked" };
 
+/** The app's own options; mirrors `Prefs` in raptor-core's settings. */
+export interface Prefs {
+  /** Also check $SSH_AUTH_SOCK. */
+  include_env_socket: boolean;
+  /** Don't offer to add the Include line after saving a key. */
+  hide_include_prompt: boolean;
+  refresh_on_launch: boolean;
+  refresh_on_focus: boolean;
+}
+
 export interface SocketView {
   name: string;
   path: string;
@@ -68,7 +78,6 @@ export interface OutputStatus {
   included: boolean | null;
   /** Last failure writing the generated files. */
   error: string | null;
-  hide_include_prompt: boolean;
 }
 
 export type IncludeOutcome =
@@ -87,9 +96,7 @@ export interface AppView {
   keys: KeyView[];
   /** Unix seconds; null if the agents haven't been checked yet. */
   refreshed_at: number | null;
-  include_env_socket: boolean;
-  refresh_on_launch: boolean;
-  refresh_on_focus: boolean;
+  prefs: Prefs;
   output: OutputStatus;
 }
 
@@ -109,15 +116,12 @@ export const api = {
   setSocketEnabled: (path: string, enabled: boolean) =>
     invoke<AppView>("set_socket_enabled", { path, enabled }),
   removeSocket: (path: string) => invoke<AppView>("remove_socket", { path }),
-  setIncludeEnvSocket: (include: boolean) => invoke<AppView>("set_include_env_socket", { include }),
 
   configureKey: (fingerprint: string, config: KeyConfig) =>
     invoke<AppView>("configure_key", { fingerprint, config }),
   unconfigureKey: (fingerprint: string) => invoke<AppView>("unconfigure_key", { fingerprint }),
 
-  setHideIncludePrompt: (hide: boolean) => invoke<AppView>("set_hide_include_prompt", { hide }),
-  setRefreshOnLaunch: (enabled: boolean) => invoke<AppView>("set_refresh_on_launch", { enabled }),
-  setRefreshOnFocus: (enabled: boolean) => invoke<AppView>("set_refresh_on_focus", { enabled }),
+  setPrefs: (prefs: Prefs) => invoke<AppView>("set_prefs", { prefs }),
   addInclude: () => invoke<AddIncludeResponse>("add_include"),
 };
 

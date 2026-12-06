@@ -137,7 +137,7 @@ fn targets(
             });
         }
     }
-    if settings.include_env_socket
+    if settings.prefs.include_env_socket
         && let Some(socket) = env
         && !known(&socket.path, &out)
     {
@@ -439,7 +439,7 @@ mod tests {
             vec![("/d.sock", Origin::Default)]
         );
 
-        s.include_env_socket = false;
+        s.prefs.include_env_socket = false;
         assert!(targets(&s, vec![], env()).is_empty());
     }
 

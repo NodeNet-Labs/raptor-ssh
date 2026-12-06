@@ -1,17 +1,18 @@
 import { useState } from "react";
-import { api, type IncludeOutcome, type OutputStatus, type AppView } from "../api";
+import { api, type IncludeOutcome, type OutputStatus, type AppView, type Prefs } from "../api";
 import { useAction } from "../useAction";
 import { Snippet } from "./Copy";
 import { Dialog } from "./Dialog";
 
 interface Props {
   output: OutputStatus;
+  prefs: Prefs;
   apply: (appView: AppView) => void;
   onClose: () => void;
 }
 
 /** Explains the Include line and offers to add it to ~/.ssh/config. */
-export function IncludeDialog({ output, apply, onClose }: Props) {
+export function IncludeDialog({ output, prefs, apply, onClose }: Props) {
   const { busy, error, run } = useAction(apply);
   const [outcome, setOutcome] = useState<IncludeOutcome | null>(null);
   const alreadyIncluded = output.included === true && outcome === null;
@@ -63,9 +64,9 @@ export function IncludeDialog({ output, apply, onClose }: Props) {
         <label className="check check--inline">
           <input
             type="checkbox"
-            checked={output.hide_include_prompt}
+            checked={prefs.hide_include_prompt}
             disabled={busy}
-            onChange={(e) => run(() => api.setHideIncludePrompt(e.target.checked))}
+            onChange={(e) => run(() => api.setPrefs({ ...prefs, hide_include_prompt: e.target.checked }))}
           />
           Don't show this again
         </label>

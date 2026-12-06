@@ -9,4 +9,4 @@ mod settings;
 
 pub use app::{App, AppEvent, AppView};
 pub use output::{IncludeOutcome, Layout};
-pub use settings::{KeyConfig, Settings};
+pub use settings::{KeyConfig, Prefs, Settings};

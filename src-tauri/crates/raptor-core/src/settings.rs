@@ -31,6 +31,17 @@ pub const CURRENT_VERSION: u32 = 1;
 #[serde(default)]
 pub struct Settings {
     pub version: u32,
+    /// Stored as top-level fields of the file, next to `version`.
+    #[serde(flatten)]
+    pub prefs: Prefs,
+    pub sockets: Vec<SocketEntry>,
+    pub keys: Vec<ConfiguredKey>,
+}
+
+/// The app's own options, as shown in its settings. Sent to the UI as is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Prefs {
     /// Also check `$SSH_AUTH_SOCK` (never persisted as a socket entry).
     pub include_env_socket: bool,
     /// Don't offer to add the `Include` line after saving a key.
@@ -41,8 +52,6 @@ pub struct Settings {
     /// Check the agents whenever the window gains focus. Off by default:
     /// a locked password manager asks to be unlocked on every check.
     pub refresh_on_focus: bool,
-    pub sockets: Vec<SocketEntry>,
-    pub keys: Vec<ConfiguredKey>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -86,12 +95,20 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             version: CURRENT_VERSION,
+            prefs: Prefs::default(),
+            sockets: Vec::new(),
+            keys: Vec::new(),
+        }
+    }
+}
+
+impl Default for Prefs {
+    fn default() -> Self {
+        Self {
             include_env_socket: true,
             hide_include_prompt: false,
             refresh_on_launch: true,
             refresh_on_focus: false,
-            sockets: Vec::new(),
-            keys: Vec::new(),
         }
     }
 }
