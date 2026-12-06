@@ -108,6 +108,10 @@ pub enum Error {
     SocketNotFound(PathBuf),
     #[error("built-in sockets can be disabled but not removed")]
     BuiltinNotRemovable,
+    #[error("built-in sockets can be renamed but not moved")]
+    BuiltinNotMovable,
+    #[error("{} is a built-in location; it's added automatically once its app is running", .0.display())]
+    BuiltinLocation(PathBuf),
     #[error("the name \"{name}\" is already used by \"{used_by}\"")]
     NameTaken { name: String, used_by: String },
     #[error("the host \"{host}\" is already used by \"{used_by}\"")]

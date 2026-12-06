@@ -13,6 +13,9 @@ impl Settings {
 
     pub fn add_socket(&mut self, socket: AgentSocket) -> Result<(), Error> {
         validate_socket(&socket)?;
+        if AgentSocket::is_builtin(&socket.path) {
+            return Err(Error::BuiltinLocation(socket.path));
+        }
         if self.socket(&socket.path).is_some() {
             return Err(Error::SocketExists(socket.path));
         }
@@ -40,11 +43,20 @@ impl Settings {
     }
 
     /// Rename and/or move the socket at `path`. Keys last seen on it follow
-    /// the new path.
+    /// the new path. Built-in sockets can only be renamed: a moved one would
+    /// be added again the next time it is found online.
     pub fn update_socket(&mut self, path: &Path, socket: AgentSocket) -> Result<(), Error> {
         validate_socket(&socket)?;
-        if socket.path != path && self.socket(&socket.path).is_some() {
-            return Err(Error::SocketExists(socket.path));
+        if socket.path != path {
+            if AgentSocket::is_builtin(path) {
+                return Err(Error::BuiltinNotMovable);
+            }
+            if AgentSocket::is_builtin(&socket.path) {
+                return Err(Error::BuiltinLocation(socket.path));
+            }
+            if self.socket(&socket.path).is_some() {
+                return Err(Error::SocketExists(socket.path));
+            }
         }
         let entry = self.socket_mut(path)?;
         let new_path = socket.path.clone();
@@ -181,5 +193,30 @@ mod tests {
             assert!(matches!(e, Error::BuiltinNotRemovable), "{e:?}");
             s.set_socket_enabled(&path, false).unwrap();
         }
+    }
+
+    #[test]
+    fn builtin_sockets_cannot_be_moved_or_shadowed() {
+        let builtin = AgentSocket::defaults()
+            .into_iter()
+            .next()
+            .expect("home dir");
+        let mut s = sample();
+
+        let mine = AgentSocket::new("Mine", &builtin.path);
+        let e = s.add_socket(mine.clone()).unwrap_err();
+        assert!(matches!(e, Error::BuiltinLocation(_)), "{e:?}");
+        let e = s
+            .update_socket(Path::new("/tmp/custom.sock"), mine)
+            .unwrap_err();
+        assert!(matches!(e, Error::BuiltinLocation(_)), "{e:?}");
+
+        s.add_missing_sockets([builtin.clone()]);
+        let renamed = AgentSocket::new("Renamed", &builtin.path);
+        s.update_socket(&builtin.path, renamed).unwrap();
+        let moved = AgentSocket::new("Renamed", "/tmp/moved.sock");
+        let e = s.update_socket(&builtin.path, moved).unwrap_err();
+        assert!(matches!(e, Error::BuiltinNotMovable), "{e:?}");
+        assert!(s.socket(&builtin.path).is_some());
     }
 }
