@@ -75,7 +75,7 @@ impl Settings {
     /// Remove a custom socket. Built-in sockets can only be disabled, since a
     /// removed one would be added again the next time it is found online.
     /// Configured keys are kept; they show as offline unless seen elsewhere.
-    pub fn remove_socket(&mut self, path: &Path) -> io::Result<SocketEntry> {
+    pub fn remove_socket(&mut self, path: &Path) -> io::Result<()> {
         if AgentSocket::is_builtin(path) {
             return Err(err(
                 io::ErrorKind::InvalidInput,
@@ -87,7 +87,8 @@ impl Settings {
             .iter()
             .position(|s| s.socket.path == path)
             .ok_or_else(|| socket_not_found(path))?;
-        Ok(self.sockets.remove(index))
+        self.sockets.remove(index);
+        Ok(())
     }
 
     fn socket_mut(&mut self, path: &Path) -> io::Result<&mut SocketEntry> {

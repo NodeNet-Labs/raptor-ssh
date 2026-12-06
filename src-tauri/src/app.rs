@@ -173,7 +173,7 @@ impl App {
     }
 
     pub fn remove_socket(&self, path: &Path) -> Result<Snapshot, String> {
-        self.update_settings(|s| s.remove_socket(path).map(drop))?;
+        self.update_settings(|s| s.remove_socket(path))?;
         Ok(self.refresh())
     }
 
@@ -197,7 +197,7 @@ impl App {
 
     /// Forget a key's settings. If its agent is offline, it disappears.
     pub fn unconfigure_key(&self, fingerprint: &str) -> Result<Snapshot, String> {
-        self.update_settings(|s| s.unconfigure_key(fingerprint).map(drop))?;
+        self.update_settings(|s| s.unconfigure_key(fingerprint))?;
         Ok(self.remerge())
     }
 

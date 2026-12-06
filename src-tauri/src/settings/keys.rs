@@ -85,7 +85,7 @@ impl Settings {
         Ok(())
     }
 
-    pub fn unconfigure_key(&mut self, fingerprint: &str) -> io::Result<ConfiguredKey> {
+    pub fn unconfigure_key(&mut self, fingerprint: &str) -> io::Result<()> {
         let index = self
             .keys
             .iter()
@@ -96,7 +96,8 @@ impl Settings {
                     format!("no configured key {fingerprint}"),
                 )
             })?;
-        Ok(self.keys.remove(index))
+        self.keys.remove(index);
+        Ok(())
     }
 }
 

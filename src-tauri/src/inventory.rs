@@ -121,7 +121,7 @@ pub struct KeyView {
 /// Sockets to check: enabled saved sockets, then built-in locations not yet
 /// saved, then `$SSH_AUTH_SOCK` if enabled. Each path appears once, and a
 /// disabled saved socket is never checked under another origin.
-pub fn targets(
+fn targets(
     settings: &Settings,
     defaults: Vec<AgentSocket>,
     env: Option<AgentSocket>,
@@ -165,7 +165,7 @@ pub fn current_targets(settings: &Settings) -> Vec<Target> {
     targets(settings, AgentSocket::defaults(), AgentSocket::from_env())
 }
 
-pub fn fetch(socket: &AgentSocket) -> FetchOutcome {
+fn fetch(socket: &AgentSocket) -> FetchOutcome {
     match agent::fetch_keys(&socket.path) {
         Ok(keys) => FetchOutcome::Online(keys),
         Err(e)
