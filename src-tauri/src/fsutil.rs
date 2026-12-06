@@ -30,7 +30,9 @@ pub fn write_if_changed(path: &Path, bytes: &[u8], mode: u32) -> io::Result<bool
     match fs::read(path) {
         Ok(existing) if existing == bytes => Ok(false),
         Ok(_) => write_atomic(path, bytes, Some(mode)).map(|_| true),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => write_atomic(path, bytes, Some(mode)).map(|_| true),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            write_atomic(path, bytes, Some(mode)).map(|_| true)
+        }
         Err(e) => Err(e),
     }
 }

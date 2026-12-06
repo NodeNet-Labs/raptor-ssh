@@ -131,7 +131,11 @@ mod tests {
 
     #[test]
     fn parses_identities() {
-        assert!(parse_identities(&identities_answer(&[])).unwrap().is_empty());
+        assert!(
+            parse_identities(&identities_answer(&[]))
+                .unwrap()
+                .is_empty()
+        );
 
         let body = identities_answer(&[(b"blob-one", "first"), (b"blob-two", "")]);
         let ids = parse_identities(&body).unwrap();
@@ -197,7 +201,10 @@ mod tests {
             reply: Cursor::new(frame(&identities_answer(&[(b"k", "c")]))),
         };
         let ids = request_identities(&mut fake).unwrap();
-        assert_eq!(fake.written, vec![0, 0, 0, 1, SSH_AGENTC_REQUEST_IDENTITIES]);
+        assert_eq!(
+            fake.written,
+            vec![0, 0, 0, 1, SSH_AGENTC_REQUEST_IDENTITIES]
+        );
         assert_eq!(ids, vec![(b"k".to_vec(), "c".to_string())]);
     }
 }

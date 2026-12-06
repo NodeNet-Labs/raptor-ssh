@@ -41,9 +41,12 @@ impl Layout {
     }
 
     pub fn from_home_dir() -> io::Result<Self> {
-        dirs::home_dir()
-            .map(Self::new)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "could not determine the home directory"))
+        dirs::home_dir().map(Self::new).ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::NotFound,
+                "could not determine the home directory",
+            )
+        })
     }
 
     pub fn config_path(&self) -> PathBuf {
@@ -107,7 +110,11 @@ pub fn render(settings: &Settings, layout: &Layout) -> Rendered {
         keys.insert(stem.clone(), pub_line);
 
         config.push('\n');
-        config.push_str(&format!("# {} ({})\n", single_line(&c.name), entry.key.fingerprint));
+        config.push_str(&format!(
+            "# {} ({})\n",
+            single_line(&c.name),
+            entry.key.fingerprint
+        ));
         config.push_str(&format!("Host {}\n", c.host));
         if let Some(hostname) = &c.hostname {
             config.push_str(&format!("  HostName {hostname}\n"));
@@ -118,17 +125,25 @@ pub fn render(settings: &Settings, layout: &Layout) -> Rendered {
         if let Some(port) = c.port {
             config.push_str(&format!("  Port {port}\n"));
         }
-        config.push_str(&format!("  IdentityFile {}\n", quote(&layout.display(&layout.pub_path(&stem)))));
+        config.push_str(&format!(
+            "  IdentityFile {}\n",
+            quote(&layout.display(&layout.pub_path(&stem)))
+        ));
         config.push_str("  IdentitiesOnly yes\n");
         // Only saved sockets: $SSH_AUTH_SOCK's path changes every login.
         if let Some(socket) = &entry.last_socket
             && settings.socket(socket).is_some()
         {
-            config.push_str(&format!("  IdentityAgent {}\n", quote(&layout.display(socket))));
+            config.push_str(&format!(
+                "  IdentityAgent {}\n",
+                quote(&layout.display(socket))
+            ));
         }
         for (key, value) in &c.options {
             // Validated on save; re-checked here in case the file was edited by hand.
-            if RESERVED_OPTIONS.contains(&key.to_ascii_lowercase().as_str()) || value.contains(['\n', '\r']) {
+            if RESERVED_OPTIONS.contains(&key.to_ascii_lowercase().as_str())
+                || value.contains(['\n', '\r'])
+            {
                 continue;
             }
             config.push_str(&format!("  {key} {value}\n"));
@@ -169,7 +184,10 @@ pub fn write(rendered: &Rendered, layout: &Layout) -> io::Result<WriteReport> {
     for entry in fs::read_dir(&keys_dir)? {
         let path = entry?.path();
         let stale = path.extension().is_some_and(|ext| ext == "pub")
-            && path.file_stem().and_then(|s| s.to_str()).is_none_or(|stem| !keep.contains(stem))
+            && path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .is_none_or(|stem| !keep.contains(stem))
             && path.is_file();
         if stale {
             fs::remove_file(&path)?;
@@ -192,7 +210,9 @@ pub fn is_included(main_config: &str, layout: &Layout) -> bool {
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        let split = line.find(|c: char| c.is_whitespace() || c == '=').unwrap_or(line.len());
+        let split = line
+            .find(|c: char| c.is_whitespace() || c == '=')
+            .unwrap_or(line.len());
         let keyword = line[..split].to_ascii_lowercase();
         let rest = line[split..].trim_start();
         let rest = rest.strip_prefix('=').unwrap_or(rest).trim_start();
@@ -280,7 +300,9 @@ pub fn add_include(layout: &Layout) -> io::Result<IncludeOutcome> {
     }
     write_atomic(&target, &content, Some(mode))?;
 
-    Ok(IncludeOutcome::Added { backup: backup.map(|b| layout.display(&b)) })
+    Ok(IncludeOutcome::Added {
+        backup: backup.map(|b| layout.display(&b)),
+    })
 }
 
 /// A backup path that doesn't exist yet.
@@ -314,11 +336,17 @@ pub struct OutputStatus {
 /// Double-quote values containing whitespace (e.g. 1Password's
 /// "Group Containers" path).
 fn quote(s: &str) -> String {
-    if s.contains(char::is_whitespace) { format!("\"{s}\"") } else { s.to_owned() }
+    if s.contains(char::is_whitespace) {
+        format!("\"{s}\"")
+    } else {
+        s.to_owned()
+    }
 }
 
 fn single_line(s: &str) -> String {
-    s.chars().map(|c| if c.is_control() { ' ' } else { c }).collect()
+    s.chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect()
 }
 
 /// Split ssh_config arguments on whitespace, honouring double quotes.
@@ -360,9 +388,9 @@ fn glob_match(pattern: &str, text: &str) -> bool {
     fn go(p: &[char], t: &[char]) -> bool {
         match p.split_first() {
             None => t.is_empty(),
-            Some(('*', rest)) => {
-                (0..=t.len()).take_while(|&i| i == 0 || t[i - 1] != '/').any(|i| go(rest, &t[i..]))
-            }
+            Some(('*', rest)) => (0..=t.len())
+                .take_while(|&i| i == 0 || t[i - 1] != '/')
+                .any(|i| go(rest, &t[i..])),
             Some(('?', rest)) => t.first().is_some_and(|&c| c != '/') && go(rest, &t[1..]),
             Some((&c, rest)) => t.first() == Some(&c) && go(rest, &t[1..]),
         }
@@ -373,7 +401,9 @@ fn glob_match(pattern: &str, text: &str) -> bool {
 }
 
 fn now() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
 }
 
 /// `YYYYMMDD-HHMMSS` in UTC.
@@ -430,7 +460,11 @@ mod tests {
 
     fn sample() -> Settings {
         let mut s = Settings::default();
-        s.add_socket(AgentSocket::new("Proton Pass", "/Users/me/.ssh/proton-pass-ssh-agent.sock")).unwrap();
+        s.add_socket(AgentSocket::new(
+            "Proton Pass",
+            "/Users/me/.ssh/proton-pass-ssh-agent.sock",
+        ))
+        .unwrap();
         s.add_socket(AgentSocket::new(
             "1Password",
             "/Users/me/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock",
@@ -443,12 +477,24 @@ mod tests {
             hostname: Some("github.com".into()),
             user: Some("git".into()),
             port: Some(22),
-            options: [("ServerAliveInterval".into(), "30".into()), ("ForwardAgent".into(), "yes".into())].into(),
+            options: [
+                ("ServerAliveInterval".into(), "30".into()),
+                ("ForwardAgent".into(), "yes".into()),
+            ]
+            .into(),
         };
-        s.configure_key(key("w", Some("work laptop")), Some("/Users/me/.ssh/proton-pass-ssh-agent.sock".into()), work)
-            .unwrap();
+        s.configure_key(
+            key("w", Some("work laptop")),
+            Some("/Users/me/.ssh/proton-pass-ssh-agent.sock".into()),
+            work,
+        )
+        .unwrap();
 
-        let nas = KeyConfig { name: "Home NAS".into(), host: "nas".into(), ..Default::default() };
+        let nas = KeyConfig {
+            name: "Home NAS".into(),
+            host: "nas".into(),
+            ..Default::default()
+        };
         s.configure_key(
             key("n", None),
             Some("/Users/me/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock".into()),
@@ -456,8 +502,17 @@ mod tests {
         )
         .unwrap();
 
-        let env_only = KeyConfig { name: "Env Only".into(), host: "envy".into(), ..Default::default() };
-        s.configure_key(key("e", None), Some("/private/tmp/com.apple.launchd.x/Listeners".into()), env_only).unwrap();
+        let env_only = KeyConfig {
+            name: "Env Only".into(),
+            host: "envy".into(),
+            ..Default::default()
+        };
+        s.configure_key(
+            key("e", None),
+            Some("/private/tmp/com.apple.launchd.x/Listeners".into()),
+            env_only,
+        )
+        .unwrap();
         s
     }
 
@@ -499,20 +554,40 @@ Host github-work
     #[test]
     fn renders_pub_files() {
         let rendered = render(&sample(), &layout());
-        assert_eq!(rendered.keys.keys().collect::<Vec<_>>(), vec!["env-only", "home-nas", "work-github"]);
-        assert_eq!(rendered.keys["work-github"], "ssh-ed25519 AAAAw work laptop\n");
+        assert_eq!(
+            rendered.keys.keys().collect::<Vec<_>>(),
+            vec!["env-only", "home-nas", "work-github"]
+        );
+        assert_eq!(
+            rendered.keys["work-github"],
+            "ssh-ed25519 AAAAw work laptop\n"
+        );
         assert_eq!(rendered.keys["home-nas"], "ssh-ed25519 AAAAn\n");
     }
 
     #[test]
     fn hand_edited_values_cannot_inject_lines() {
         let mut s = Settings::default();
-        s.configure_key(key("x", Some("evil\nHost *")), None, KeyConfig { name: "X".into(), host: "x".into(), ..Default::default() })
-            .unwrap();
+        s.configure_key(
+            key("x", Some("evil\nHost *")),
+            None,
+            KeyConfig {
+                name: "X".into(),
+                host: "x".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
         // Bypass validation, as a hand-edited settings file would.
         s.keys[0].config.name = "Name\nHost *".into();
-        s.keys[0].config.options.insert("IdentitiesOnly".into(), "no".into());
-        s.keys[0].config.options.insert("ProxyCommand".into(), "a\nHost *".into());
+        s.keys[0]
+            .config
+            .options
+            .insert("IdentitiesOnly".into(), "no".into());
+        s.keys[0]
+            .config
+            .options
+            .insert("ProxyCommand".into(), "a\nHost *".into());
 
         let rendered = render(&s, &layout());
         assert!(!rendered.config.contains("\nHost *"), "{}", rendered.config);
@@ -522,7 +597,10 @@ Host github-work
 
     #[test]
     fn paths_outside_home_stay_absolute() {
-        let l = Layout { home: "/Users/me".into(), dir: "/opt/raptor".into() };
+        let l = Layout {
+            home: "/Users/me".into(),
+            dir: "/opt/raptor".into(),
+        };
         assert_eq!(l.display(&l.pub_path("k")), "/opt/raptor/keys/k.pub");
         assert_eq!(l.include_line(), "Include /opt/raptor/config");
     }
@@ -536,8 +614,14 @@ Host github-work
 
         let report = write(&rendered, &l).unwrap();
         assert_eq!(report.written.len(), 4);
-        assert_eq!(fs::read_to_string(l.config_path()).unwrap(), rendered.config);
-        assert_eq!(fs::read_to_string(l.pub_path("home-nas")).unwrap(), "ssh-ed25519 AAAAn\n");
+        assert_eq!(
+            fs::read_to_string(l.config_path()).unwrap(),
+            rendered.config
+        );
+        assert_eq!(
+            fs::read_to_string(l.pub_path("home-nas")).unwrap(),
+            "ssh-ed25519 AAAAn\n"
+        );
 
         let mode = |p: &Path| fs::metadata(p).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode(&l.dir), 0o700);
@@ -558,10 +642,22 @@ Host github-work
 
         s.unconfigure_key("SHA256:n").unwrap();
         let cfg = s.key("SHA256:w").unwrap().config.clone();
-        s.configure_key(key("w", Some("work laptop")), None, KeyConfig { name: "Work".into(), ..cfg }).unwrap();
+        s.configure_key(
+            key("w", Some("work laptop")),
+            None,
+            KeyConfig {
+                name: "Work".into(),
+                ..cfg
+            },
+        )
+        .unwrap();
 
         let report = write(&render(&s, &l), &l).unwrap();
-        let mut removed: Vec<_> = report.removed.iter().map(|p| p.file_name().unwrap().to_owned()).collect();
+        let mut removed: Vec<_> = report
+            .removed
+            .iter()
+            .map(|p| p.file_name().unwrap().to_owned())
+            .collect();
         removed.sort();
         assert_eq!(removed, vec!["home-nas.pub", "work-github.pub"]);
         assert!(l.pub_path("work").exists());
@@ -607,11 +703,20 @@ Host github-work
     #[test]
     fn add_include_creates_missing_config_without_backup() {
         let l = Layout::new(temp_home());
-        assert_eq!(add_include(&l).unwrap(), IncludeOutcome::Added { backup: None });
+        assert_eq!(
+            add_include(&l).unwrap(),
+            IncludeOutcome::Added { backup: None }
+        );
 
         let content = fs::read_to_string(l.main_config()).unwrap();
-        assert_eq!(content, "# Added by Raptor SSH\nInclude ~/.ssh/raptor-ssh/config\n\n");
-        assert_eq!(fs::metadata(l.main_config()).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(
+            content,
+            "# Added by Raptor SSH\nInclude ~/.ssh/raptor-ssh/config\n\n"
+        );
+        assert_eq!(
+            fs::metadata(l.main_config()).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
         assert_eq!(include_status(&l), Some(true));
         let _ = fs::remove_dir_all(&l.home);
     }
@@ -625,23 +730,38 @@ Host github-work
         fs::set_permissions(l.main_config(), fs::Permissions::from_mode(0o640)).unwrap();
         assert_eq!(include_status(&l), Some(false));
 
-        let IncludeOutcome::Added { backup: Some(backup) } = add_include(&l).unwrap() else {
+        let IncludeOutcome::Added {
+            backup: Some(backup),
+        } = add_include(&l).unwrap()
+        else {
             panic!("expected a backup");
         };
-        assert!(backup.starts_with("~/.ssh/config.raptor-ssh-backup-"), "{backup}");
+        assert!(
+            backup.starts_with("~/.ssh/config.raptor-ssh-backup-"),
+            "{backup}"
+        );
         let backup_path = l.home.join(backup.strip_prefix("~/").unwrap());
         assert_eq!(fs::read_to_string(&backup_path).unwrap(), original);
 
         let content = fs::read_to_string(l.main_config()).unwrap();
         assert!(content.starts_with("# Added by Raptor SSH\nInclude ~/.ssh/raptor-ssh/config\n\n"));
         assert!(content.ends_with(original));
-        assert_eq!(fs::metadata(l.main_config()).unwrap().permissions().mode() & 0o777, 0o640);
+        assert_eq!(
+            fs::metadata(l.main_config()).unwrap().permissions().mode() & 0o777,
+            0o640
+        );
 
         // Second time: nothing to do, no new backup.
         assert_eq!(add_include(&l).unwrap(), IncludeOutcome::AlreadyIncluded);
         let backups = fs::read_dir(l.home.join(".ssh"))
             .unwrap()
-            .filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().contains("backup"))
+            .filter(|e| {
+                e.as_ref()
+                    .unwrap()
+                    .file_name()
+                    .to_string_lossy()
+                    .contains("backup")
+            })
             .count();
         assert_eq!(backups, 1);
         let _ = fs::remove_dir_all(&l.home);
@@ -656,8 +776,17 @@ Host github-work
         symlink(&real, l.main_config()).unwrap();
 
         add_include(&l).unwrap();
-        assert!(fs::symlink_metadata(l.main_config()).unwrap().file_type().is_symlink());
-        assert!(fs::read_to_string(&real).unwrap().starts_with("# Added by Raptor SSH\n"));
+        assert!(
+            fs::symlink_metadata(l.main_config())
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        assert!(
+            fs::read_to_string(&real)
+                .unwrap()
+                .starts_with("# Added by Raptor SSH\n")
+        );
         let _ = fs::remove_dir_all(&l.home);
     }
 

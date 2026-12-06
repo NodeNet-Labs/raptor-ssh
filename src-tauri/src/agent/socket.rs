@@ -14,13 +14,22 @@ const IO_TIMEOUT: Duration = Duration::from_secs(2);
 /// Built-in agent socket locations, relative to the home directory.
 #[cfg(target_os = "macos")]
 const DEFAULT_PATHS: &[(&str, &str)] = &[
-    ("1Password", "Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"),
+    (
+        "1Password",
+        "Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock",
+    ),
     // Direct download.
     ("Bitwarden", ".bitwarden-ssh-agent.sock"),
     // Mac App Store build: sandboxed, so the socket lives in its container.
-    ("Bitwarden (App Store)", "Library/Containers/com.bitwarden.desktop/Data/.bitwarden-ssh-agent.sock"),
+    (
+        "Bitwarden (App Store)",
+        "Library/Containers/com.bitwarden.desktop/Data/.bitwarden-ssh-agent.sock",
+    ),
     ("Proton Pass", ".ssh/proton-pass-ssh-agent.sock"),
-    ("Secretive", "Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh"),
+    (
+        "Secretive",
+        "Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh",
+    ),
 ];
 
 #[cfg(not(target_os = "macos"))]
@@ -38,7 +47,10 @@ pub struct AgentSocket {
 
 impl AgentSocket {
     pub fn new(name: impl Into<String>, path: impl Into<PathBuf>) -> Self {
-        Self { name: name.into(), path: path.into() }
+        Self {
+            name: name.into(),
+            path: path.into(),
+        }
     }
 
     /// Built-in socket locations for this OS. Used to seed settings; not every
@@ -182,7 +194,10 @@ mod tests {
         let online = AgentSocket::new("Online", &online_path);
         let offline = AgentSocket::new("Offline", temp_socket_path("offline"));
 
-        assert_eq!(AgentSocket::discover(&[offline, online.clone()]), vec![online]);
+        assert_eq!(
+            AgentSocket::discover(&[offline, online.clone()]),
+            vec![online]
+        );
 
         let _ = std::fs::remove_file(&online_path);
     }

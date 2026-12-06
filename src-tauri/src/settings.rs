@@ -93,7 +93,10 @@ pub enum LoadStatus {
     Missing,
     /// The file could not be parsed. It was moved to `backup` and defaults
     /// were returned; the UI should show `reason`.
-    Recovered { backup: PathBuf, reason: String },
+    Recovered {
+        backup: PathBuf,
+        reason: String,
+    },
 }
 
 impl Default for Settings {
@@ -115,7 +118,12 @@ impl Settings {
     pub fn default_path() -> io::Result<PathBuf> {
         dirs::config_dir()
             .map(|dir| dir.join("raptor-ssh").join("settings.json"))
-            .ok_or_else(|| err(io::ErrorKind::NotFound, "could not determine the config directory"))
+            .ok_or_else(|| {
+                err(
+                    io::ErrorKind::NotFound,
+                    "could not determine the config directory",
+                )
+            })
     }
 
     pub fn load(path: &Path) -> io::Result<(Self, LoadStatus)> {
@@ -128,7 +136,9 @@ impl Settings {
         };
 
         let recover = |reason: String| -> io::Result<(Self, LoadStatus)> {
-            let secs = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
+            let secs = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs());
             let backup = with_suffix(path, &format!(".bak-{secs}"));
             fs::rename(path, &backup)?;
             Ok((Self::default(), LoadStatus::Recovered { backup, reason }))
@@ -186,7 +196,10 @@ impl Settings {
                 format!("a socket at {} already exists", socket.path.display()),
             ));
         }
-        self.sockets.push(SocketEntry { socket, enabled: true });
+        self.sockets.push(SocketEntry {
+            socket,
+            enabled: true,
+        });
         Ok(())
     }
 
@@ -196,7 +209,10 @@ impl Settings {
         let mut changed = false;
         for socket in sockets {
             if self.socket(&socket.path).is_none() {
-                self.sockets.push(SocketEntry { socket, enabled: true });
+                self.sockets.push(SocketEntry {
+                    socket,
+                    enabled: true,
+                });
                 changed = true;
             }
         }
@@ -264,7 +280,9 @@ impl Settings {
     }
 
     pub fn key_mut(&mut self, fingerprint: &str) -> Option<&mut ConfiguredKey> {
-        self.keys.iter_mut().find(|k| k.key.fingerprint == fingerprint)
+        self.keys
+            .iter_mut()
+            .find(|k| k.key.fingerprint == fingerprint)
     }
 
     /// Insert or update the configuration for `key`. `last_socket` only
@@ -279,17 +297,27 @@ impl Settings {
         config.validate()?;
 
         let stem = config.file_stem();
-        for other in self.keys.iter().filter(|k| k.key.fingerprint != key.fingerprint) {
+        for other in self
+            .keys
+            .iter()
+            .filter(|k| k.key.fingerprint != key.fingerprint)
+        {
             if other.config.file_stem() == stem {
                 return Err(err(
                     io::ErrorKind::AlreadyExists,
-                    format!("the name \"{}\" is already used by \"{}\"", config.name, other.config.name),
+                    format!(
+                        "the name \"{}\" is already used by \"{}\"",
+                        config.name, other.config.name
+                    ),
                 ));
             }
             if other.config.host.eq_ignore_ascii_case(&config.host) {
                 return Err(err(
                     io::ErrorKind::AlreadyExists,
-                    format!("the host \"{}\" is already used by \"{}\"", config.host, other.config.name),
+                    format!(
+                        "the host \"{}\" is already used by \"{}\"",
+                        config.host, other.config.name
+                    ),
                 ));
             }
         }
@@ -302,7 +330,11 @@ impl Settings {
                     existing.last_socket = last_socket;
                 }
             }
-            None => self.keys.push(ConfiguredKey { key, last_socket, config }),
+            None => self.keys.push(ConfiguredKey {
+                key,
+                last_socket,
+                config,
+            }),
         }
         Ok(())
     }
@@ -312,7 +344,12 @@ impl Settings {
             .keys
             .iter()
             .position(|k| k.key.fingerprint == fingerprint)
-            .ok_or_else(|| err(io::ErrorKind::NotFound, format!("no configured key {fingerprint}")))?;
+            .ok_or_else(|| {
+                err(
+                    io::ErrorKind::NotFound,
+                    format!("no configured key {fingerprint}"),
+                )
+            })?;
         Ok(self.keys.remove(index))
     }
 
@@ -322,7 +359,8 @@ impl Settings {
         let mut paths = HashSet::new();
         self.sockets.retain(|s| paths.insert(s.socket.path.clone()));
         let mut fingerprints = HashSet::new();
-        self.keys.retain(|k| fingerprints.insert(k.key.fingerprint.clone()));
+        self.keys
+            .retain(|k| fingerprints.insert(k.key.fingerprint.clone()));
     }
 }
 
@@ -346,7 +384,10 @@ impl KeyConfig {
     /// frontend will send `""` for blank inputs.
     fn normalize(&mut self) {
         fn opt(s: &mut Option<String>) {
-            *s = s.take().map(|v| v.trim().to_owned()).filter(|v| !v.is_empty());
+            *s = s
+                .take()
+                .map(|v| v.trim().to_owned())
+                .filter(|v| !v.is_empty());
         }
         self.name = self.name.trim().to_owned();
         self.host = self.host.trim().to_owned();
@@ -388,7 +429,9 @@ impl KeyConfig {
                 return invalid(format!("\"{key}\" is not a valid ssh option name"));
             }
             if RESERVED_OPTIONS.contains(&key.to_ascii_lowercase().as_str()) {
-                return invalid(format!("\"{key}\" has its own field and can't be set as an option"));
+                return invalid(format!(
+                    "\"{key}\" has its own field and can't be set as an option"
+                ));
             }
             if value.is_empty() || value.chars().any(char::is_control) {
                 return invalid(format!("option \"{key}\" needs a single-line value"));
@@ -400,10 +443,16 @@ impl KeyConfig {
 
 fn validate_socket(socket: &AgentSocket) -> io::Result<()> {
     if socket.name.trim().is_empty() {
-        return Err(err(io::ErrorKind::InvalidInput, "socket name must not be empty"));
+        return Err(err(
+            io::ErrorKind::InvalidInput,
+            "socket name must not be empty",
+        ));
     }
     if !socket.path.is_absolute() {
-        return Err(err(io::ErrorKind::InvalidInput, "socket path must be absolute"));
+        return Err(err(
+            io::ErrorKind::InvalidInput,
+            "socket path must be absolute",
+        ));
     }
     Ok(())
 }
@@ -414,7 +463,10 @@ fn is_token(s: &str) -> bool {
 }
 
 fn socket_not_found(path: &Path) -> io::Error {
-    err(io::ErrorKind::NotFound, format!("no socket at {}", path.display()))
+    err(
+        io::ErrorKind::NotFound,
+        format!("no socket at {}", path.display()),
+    )
 }
 
 fn err(kind: io::ErrorKind, msg: impl Into<String>) -> io::Error {
@@ -448,18 +500,24 @@ mod tests {
     }
 
     fn config(name: &str, host: &str) -> KeyConfig {
-        KeyConfig { name: name.into(), host: host.into(), ..Default::default() }
+        KeyConfig {
+            name: name.into(),
+            host: host.into(),
+            ..Default::default()
+        }
     }
 
     fn sample() -> Settings {
         let mut s = Settings::default();
-        s.add_socket(AgentSocket::new("Custom", "/tmp/custom.sock")).unwrap();
+        s.add_socket(AgentSocket::new("Custom", "/tmp/custom.sock"))
+            .unwrap();
         let mut cfg = config("Work GitHub", "github-work");
         cfg.hostname = Some("github.com".into());
         cfg.port = Some(22);
         cfg.user = Some("git".into());
         cfg.options.insert("ForwardAgent".into(), "yes".into());
-        s.configure_key(key("a"), Some("/tmp/custom.sock".into()), cfg).unwrap();
+        s.configure_key(key("a"), Some("/tmp/custom.sock".into()), cfg)
+            .unwrap();
         s
     }
 
@@ -502,7 +560,8 @@ mod tests {
         assert_eq!(key["key"]["fingerprint"], "SHA256:a");
 
         let mut bare = Settings::default();
-        bare.configure_key(key_with_comment(), None, config("Bare", "bare")).unwrap();
+        bare.configure_key(key_with_comment(), None, config("Bare", "bare"))
+            .unwrap();
         let key = &serde_json::to_value(bare).unwrap()["keys"][0];
         for absent in ["hostname", "port", "user", "options", "last_socket"] {
             assert!(key.get(absent).is_none(), "{absent} should be skipped");
@@ -510,14 +569,21 @@ mod tests {
     }
 
     fn key_with_comment() -> SshKey {
-        SshKey { comment: Some("c".into()), ..key("b") }
+        SshKey {
+            comment: Some("c".into()),
+            ..key("b")
+        }
     }
 
     #[test]
     fn missing_fields_use_defaults() {
         let path = temp_dir().join("settings.json");
         fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(&path, r#"{ "sockets": [ { "name": "X", "path": "/tmp/x.sock" } ] }"#).unwrap();
+        fs::write(
+            &path,
+            r#"{ "sockets": [ { "name": "X", "path": "/tmp/x.sock" } ] }"#,
+        )
+        .unwrap();
 
         let (settings, status) = Settings::load(&path).unwrap();
         assert_eq!(status, LoadStatus::Loaded);
@@ -580,16 +646,25 @@ mod tests {
     #[test]
     fn socket_paths_are_unique() {
         let mut s = sample();
-        let e = s.add_socket(AgentSocket::new("Again", "/tmp/custom.sock")).unwrap_err();
+        let e = s
+            .add_socket(AgentSocket::new("Again", "/tmp/custom.sock"))
+            .unwrap_err();
         assert_eq!(e.kind(), io::ErrorKind::AlreadyExists);
-        assert!(s.add_socket(AgentSocket::new("Relative", "custom.sock")).is_err());
-        assert!(s.add_socket(AgentSocket::new(" ", "/tmp/other.sock")).is_err());
+        assert!(
+            s.add_socket(AgentSocket::new("Relative", "custom.sock"))
+                .is_err()
+        );
+        assert!(
+            s.add_socket(AgentSocket::new(" ", "/tmp/other.sock"))
+                .is_err()
+        );
     }
 
     #[test]
     fn add_missing_sockets_only_adds_new_paths() {
         let mut s = sample();
-        s.set_socket_enabled(Path::new("/tmp/custom.sock"), false).unwrap();
+        s.set_socket_enabled(Path::new("/tmp/custom.sock"), false)
+            .unwrap();
 
         let changed = s.add_missing_sockets([
             AgentSocket::new("Custom again", "/tmp/custom.sock"),
@@ -607,17 +682,27 @@ mod tests {
     #[test]
     fn moving_a_socket_updates_keys_last_seen_there() {
         let mut s = sample();
-        s.add_socket(AgentSocket::new("Other", "/tmp/other.sock")).unwrap();
+        s.add_socket(AgentSocket::new("Other", "/tmp/other.sock"))
+            .unwrap();
 
         let e = s
-            .update_socket(Path::new("/tmp/custom.sock"), AgentSocket::new("X", "/tmp/other.sock"))
+            .update_socket(
+                Path::new("/tmp/custom.sock"),
+                AgentSocket::new("X", "/tmp/other.sock"),
+            )
             .unwrap_err();
         assert_eq!(e.kind(), io::ErrorKind::AlreadyExists);
 
-        s.update_socket(Path::new("/tmp/custom.sock"), AgentSocket::new("Renamed", "/tmp/moved.sock"))
-            .unwrap();
+        s.update_socket(
+            Path::new("/tmp/custom.sock"),
+            AgentSocket::new("Renamed", "/tmp/moved.sock"),
+        )
+        .unwrap();
         assert_eq!(s.sockets[0].socket.name, "Renamed");
-        assert_eq!(s.keys[0].last_socket.as_deref(), Some(Path::new("/tmp/moved.sock")));
+        assert_eq!(
+            s.keys[0].last_socket.as_deref(),
+            Some(Path::new("/tmp/moved.sock"))
+        );
     }
 
     #[test]
@@ -674,16 +759,43 @@ mod tests {
             config("!!!", "h"),
             config("Name", ""),
             config("Name", "has space"),
-            KeyConfig { port: Some(0), ..config("Name", "h") },
-            KeyConfig { hostname: Some("a b".into()), ..config("Name", "h") },
-            KeyConfig { options: [("HostName".into(), "x".into())].into(), ..config("Name", "h") },
-            KeyConfig { options: [("identityfile".into(), "x".into())].into(), ..config("Name", "h") },
-            KeyConfig { options: [("IdentitiesOnly".into(), "no".into())].into(), ..config("Name", "h") },
-            KeyConfig { options: [("IdentityAgent".into(), "x".into())].into(), ..config("Name", "h") },
+            KeyConfig {
+                port: Some(0),
+                ..config("Name", "h")
+            },
+            KeyConfig {
+                hostname: Some("a b".into()),
+                ..config("Name", "h")
+            },
+            KeyConfig {
+                options: [("HostName".into(), "x".into())].into(),
+                ..config("Name", "h")
+            },
+            KeyConfig {
+                options: [("identityfile".into(), "x".into())].into(),
+                ..config("Name", "h")
+            },
+            KeyConfig {
+                options: [("IdentitiesOnly".into(), "no".into())].into(),
+                ..config("Name", "h")
+            },
+            KeyConfig {
+                options: [("IdentityAgent".into(), "x".into())].into(),
+                ..config("Name", "h")
+            },
             config("Two\nlines", "h"),
-            KeyConfig { options: [("Bad Key".into(), "x".into())].into(), ..config("Name", "h") },
-            KeyConfig { options: [("ForwardAgent".into(), "".into())].into(), ..config("Name", "h") },
-            KeyConfig { options: [("ForwardAgent".into(), "a\nb".into())].into(), ..config("Name", "h") },
+            KeyConfig {
+                options: [("Bad Key".into(), "x".into())].into(),
+                ..config("Name", "h")
+            },
+            KeyConfig {
+                options: [("ForwardAgent".into(), "".into())].into(),
+                ..config("Name", "h")
+            },
+            KeyConfig {
+                options: [("ForwardAgent".into(), "a\nb".into())].into(),
+                ..config("Name", "h")
+            },
         ];
         for cfg in cases {
             let e = s.configure_key(key("a"), None, cfg.clone()).unwrap_err();
@@ -695,25 +807,37 @@ mod tests {
     #[test]
     fn configure_rejects_clashing_names_and_hosts() {
         let mut s = sample(); // "Work GitHub" / "github-work"
-        let e = s.configure_key(key("b"), None, config("work-github", "other")).unwrap_err();
+        let e = s
+            .configure_key(key("b"), None, config("work-github", "other"))
+            .unwrap_err();
         assert_eq!(e.kind(), io::ErrorKind::AlreadyExists);
-        let e = s.configure_key(key("b"), None, config("Other", "GitHub-Work")).unwrap_err();
+        let e = s
+            .configure_key(key("b"), None, config("Other", "GitHub-Work"))
+            .unwrap_err();
         assert_eq!(e.kind(), io::ErrorKind::AlreadyExists);
 
         // Re-saving the same key with its own name and host is fine.
-        s.configure_key(key("a"), None, config("Work GitHub", "github-work")).unwrap();
+        s.configure_key(key("a"), None, config("Work GitHub", "github-work"))
+            .unwrap();
     }
 
     #[test]
     fn reconfigure_updates_in_place_and_keeps_last_socket() {
         let mut s = sample();
-        let updated = SshKey { comment: Some("new comment".into()), ..key("a") };
-        s.configure_key(updated, None, config("Renamed", "renamed")).unwrap();
+        let updated = SshKey {
+            comment: Some("new comment".into()),
+            ..key("a")
+        };
+        s.configure_key(updated, None, config("Renamed", "renamed"))
+            .unwrap();
 
         assert_eq!(s.keys.len(), 1);
         let k = &s.keys[0];
         assert_eq!(k.config.name, "Renamed");
         assert_eq!(k.key.comment.as_deref(), Some("new comment"));
-        assert_eq!(k.last_socket.as_deref(), Some(Path::new("/tmp/custom.sock")));
+        assert_eq!(
+            k.last_socket.as_deref(),
+            Some(Path::new("/tmp/custom.sock"))
+        );
     }
 }

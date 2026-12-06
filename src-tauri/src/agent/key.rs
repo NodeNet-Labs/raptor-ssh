@@ -64,14 +64,22 @@ mod tests {
     fn fingerprints_match_ssh_keygen() {
         let ecdsa_line = format!("ecdsa-sha2-nistp256 {ECDSA_B64}");
         for (line, comment, algorithm, fingerprint) in [
-            (ED25519_PUB, "raptor-test@example", "ssh-ed25519", ED25519_FP),
+            (
+                ED25519_PUB,
+                "raptor-test@example",
+                "ssh-ed25519",
+                ED25519_FP,
+            ),
             (ecdsa_line.as_str(), "", "ecdsa-sha2-nistp256", ECDSA_FP),
         ] {
             let blob = STANDARD.decode(line.split(' ').nth(1).unwrap()).unwrap();
             let key = SshKey::from_blob(&blob, comment).unwrap();
             assert_eq!(key.algorithm, algorithm);
             assert_eq!(key.fingerprint, fingerprint);
-            assert_eq!(key.comment.as_deref(), Some(comment).filter(|c| !c.is_empty()));
+            assert_eq!(
+                key.comment.as_deref(),
+                Some(comment).filter(|c| !c.is_empty())
+            );
             assert_eq!(key.to_openssh_line(), line);
         }
     }

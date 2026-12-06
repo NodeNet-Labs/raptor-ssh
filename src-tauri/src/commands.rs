@@ -68,9 +68,16 @@ impl AppState {
     pub fn load() -> Self {
         let mut recovered = false;
         let (settings_path, settings, warning, read_only) = match Settings::default_path() {
-            Err(e) => (PathBuf::new(), Settings::default(), Some(e.to_string()), true),
+            Err(e) => (
+                PathBuf::new(),
+                Settings::default(),
+                Some(e.to_string()),
+                true,
+            ),
             Ok(path) => match Settings::load(&path) {
-                Ok((settings, LoadStatus::Loaded | LoadStatus::Missing)) => (path, settings, None, false),
+                Ok((settings, LoadStatus::Loaded | LoadStatus::Missing)) => {
+                    (path, settings, None, false)
+                }
                 Ok((settings, LoadStatus::Recovered { backup, reason })) => {
                     let warning = format!(
                         "Your settings file couldn't be read ({reason}). It was moved to {} \
@@ -155,7 +162,10 @@ impl AppState {
             self.annotate(&mut snapshot, &settings);
             snapshot
         };
-        *lock(&self.live) = Live { fetched: None, snapshot: Some(snapshot.clone()) };
+        *lock(&self.live) = Live {
+            fetched: None,
+            snapshot: Some(snapshot.clone()),
+        };
         let _ = app.emit(SNAPSHOT_EVENT, &snapshot);
         snapshot
     }
@@ -192,14 +202,20 @@ impl AppState {
             self.annotate(&mut snapshot, &settings);
             snapshot
         };
-        *lock(&self.live) = Live { fetched: Some(fetched), snapshot: Some(snapshot.clone()) };
+        *lock(&self.live) = Live {
+            fetched: Some(fetched),
+            snapshot: Some(snapshot.clone()),
+        };
         let _ = app.emit(SNAPSHOT_EVENT, &snapshot);
         snapshot
     }
 
     /// Apply `f` to a copy of the settings and save it; the in-memory
     /// settings only change if both succeed.
-    fn update_settings(&self, f: impl FnOnce(&mut Settings) -> io::Result<()>) -> Result<(), String> {
+    fn update_settings(
+        &self,
+        f: impl FnOnce(&mut Settings) -> io::Result<()>,
+    ) -> Result<(), String> {
         if self.read_only {
             return Err(self
                 .warning
@@ -225,15 +241,18 @@ impl AppState {
         }
         let Some(layout) = &self.layout else { return };
         let result = output::write(&output::render(settings, layout), layout);
-        *lock(&self.output_error) =
-            result.err().map(|e| format!("Couldn't write {}: {e}", layout.display(&layout.dir)));
+        *lock(&self.output_error) = result
+            .err()
+            .map(|e| format!("Couldn't write {}: {e}", layout.display(&layout.dir)));
     }
 
     /// Fill in the parts of the snapshot that come from the generated files.
     fn annotate(&self, snapshot: &mut Snapshot, settings: &Settings) {
         let Some(layout) = &self.layout else {
             snapshot.output = OutputStatus {
-                error: Some("Couldn't find your home folder, so no ssh files can be written.".into()),
+                error: Some(
+                    "Couldn't find your home folder, so no ssh files can be written.".into(),
+                ),
                 hide_include_prompt: settings.hide_include_prompt,
                 ..Default::default()
             };
@@ -343,7 +362,11 @@ pub async fn update_socket(
 }
 
 #[tauri::command(rename_all = "snake_case")]
-pub async fn set_socket_enabled(app: AppHandle, path: PathBuf, enabled: bool) -> Result<Snapshot, String> {
+pub async fn set_socket_enabled(
+    app: AppHandle,
+    path: PathBuf,
+    enabled: bool,
+) -> Result<Snapshot, String> {
     blocking(app, move |app, state| {
         state.update_settings(|s| s.set_socket_enabled(&path, enabled))?;
         Ok(state.refresh(app))
@@ -375,7 +398,11 @@ pub async fn set_include_env_socket(app: AppHandle, include: bool) -> Result<Sna
 /// Create or update a key's settings. An unconfigured key must currently be
 /// online (it only exists in the live snapshot).
 #[tauri::command(rename_all = "snake_case")]
-pub async fn configure_key(app: AppHandle, fingerprint: String, config: KeyConfig) -> Result<Snapshot, String> {
+pub async fn configure_key(
+    app: AppHandle,
+    fingerprint: String,
+    config: KeyConfig,
+) -> Result<Snapshot, String> {
     blocking(app, move |app, state| {
         let (key, last_socket) = state
             .find_key(&fingerprint)
@@ -432,10 +459,20 @@ pub struct AddIncludeResponse {
 #[tauri::command(rename_all = "snake_case")]
 pub async fn add_include(app: AppHandle) -> Result<AddIncludeResponse, String> {
     blocking(app, |app, state| {
-        let layout = state.layout.as_ref().ok_or("Couldn't find your home folder.")?;
-        let outcome = output::add_include(layout)
-            .map_err(|e| format!("Couldn't update {}: {e}", layout.display(&layout.main_config())))?;
-        Ok(AddIncludeResponse { outcome, snapshot: state.remerge(app) })
+        let layout = state
+            .layout
+            .as_ref()
+            .ok_or("Couldn't find your home folder.")?;
+        let outcome = output::add_include(layout).map_err(|e| {
+            format!(
+                "Couldn't update {}: {e}",
+                layout.display(&layout.main_config())
+            )
+        })?;
+        Ok(AddIncludeResponse {
+            outcome,
+            snapshot: state.remerge(app),
+        })
     })
     .await
 }
@@ -490,7 +527,10 @@ mod tests {
     fn tilde_expansion() {
         let home = dirs::home_dir().unwrap();
         assert_eq!(expand_tilde("~"), home);
-        assert_eq!(expand_tilde(" ~/.ssh/agent.sock "), home.join(".ssh/agent.sock"));
+        assert_eq!(
+            expand_tilde(" ~/.ssh/agent.sock "),
+            home.join(".ssh/agent.sock")
+        );
         assert_eq!(expand_tilde("/abs/~/x"), PathBuf::from("/abs/~/x"));
         assert_eq!(expand_tilde("~other/x"), PathBuf::from("~other/x"));
     }
