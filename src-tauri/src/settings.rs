@@ -8,6 +8,7 @@
 //! them live in [`crate::sockets`] and [`crate::keys`].
 
 mod file;
+mod sockets;
 mod store;
 
 use std::collections::BTreeMap;
@@ -19,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use crate::agent::SshKey;
 
 pub use file::LoadStatus;
+pub use sockets::expand_tilde;
 pub use store::SettingsStore;
 
 pub const CURRENT_VERSION: u32 = 1;

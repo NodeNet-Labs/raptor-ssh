@@ -6,7 +6,6 @@ pub mod inventory;
 mod keys;
 pub mod output;
 pub mod settings;
-mod sockets;
 
 use tauri::{Manager, WindowEvent};
 
