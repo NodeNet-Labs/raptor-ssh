@@ -1,24 +1,20 @@
 //! Rules for the agent sockets in the settings: adding, renaming, moving,
 //! enabling and removing them.
 
-use std::io;
 use std::path::Path;
 
 use crate::agent::AgentSocket;
-use crate::settings::{Settings, SocketEntry, err};
+use crate::settings::{Error, Settings, SocketEntry};
 
 impl Settings {
     pub fn socket(&self, path: &Path) -> Option<&SocketEntry> {
         self.sockets.iter().find(|s| s.socket.path == path)
     }
 
-    pub fn add_socket(&mut self, socket: AgentSocket) -> io::Result<()> {
+    pub fn add_socket(&mut self, socket: AgentSocket) -> Result<(), Error> {
         validate_socket(&socket)?;
         if self.socket(&socket.path).is_some() {
-            return Err(err(
-                io::ErrorKind::AlreadyExists,
-                format!("a socket at {} already exists", socket.path.display()),
-            ));
+            return Err(Error::SocketExists(socket.path));
         }
         self.sockets.push(SocketEntry {
             socket,
@@ -45,13 +41,10 @@ impl Settings {
 
     /// Rename and/or move the socket at `path`. Keys last seen on it follow
     /// the new path.
-    pub fn update_socket(&mut self, path: &Path, socket: AgentSocket) -> io::Result<()> {
+    pub fn update_socket(&mut self, path: &Path, socket: AgentSocket) -> Result<(), Error> {
         validate_socket(&socket)?;
         if socket.path != path && self.socket(&socket.path).is_some() {
-            return Err(err(
-                io::ErrorKind::AlreadyExists,
-                format!("a socket at {} already exists", socket.path.display()),
-            ));
+            return Err(Error::SocketExists(socket.path));
         }
         let entry = self.socket_mut(path)?;
         let new_path = socket.path.clone();
@@ -67,7 +60,7 @@ impl Settings {
         Ok(())
     }
 
-    pub fn set_socket_enabled(&mut self, path: &Path, enabled: bool) -> io::Result<()> {
+    pub fn set_socket_enabled(&mut self, path: &Path, enabled: bool) -> Result<(), Error> {
         self.socket_mut(path)?.enabled = enabled;
         Ok(())
     }
@@ -75,51 +68,35 @@ impl Settings {
     /// Remove a custom socket. Built-in sockets can only be disabled, since a
     /// removed one would be added again the next time it is found online.
     /// Configured keys are kept; they show as offline unless seen elsewhere.
-    pub fn remove_socket(&mut self, path: &Path) -> io::Result<()> {
+    pub fn remove_socket(&mut self, path: &Path) -> Result<(), Error> {
         if AgentSocket::is_builtin(path) {
-            return Err(err(
-                io::ErrorKind::InvalidInput,
-                "built-in sockets can be disabled but not removed",
-            ));
+            return Err(Error::BuiltinNotRemovable);
         }
         let index = self
             .sockets
             .iter()
             .position(|s| s.socket.path == path)
-            .ok_or_else(|| socket_not_found(path))?;
+            .ok_or_else(|| Error::SocketNotFound(path.to_path_buf()))?;
         self.sockets.remove(index);
         Ok(())
     }
 
-    fn socket_mut(&mut self, path: &Path) -> io::Result<&mut SocketEntry> {
+    fn socket_mut(&mut self, path: &Path) -> Result<&mut SocketEntry, Error> {
         self.sockets
             .iter_mut()
             .find(|s| s.socket.path == path)
-            .ok_or_else(|| socket_not_found(path))
+            .ok_or_else(|| Error::SocketNotFound(path.to_path_buf()))
     }
 }
 
-fn validate_socket(socket: &AgentSocket) -> io::Result<()> {
+fn validate_socket(socket: &AgentSocket) -> Result<(), Error> {
     if socket.name.trim().is_empty() {
-        return Err(err(
-            io::ErrorKind::InvalidInput,
-            "socket name must not be empty",
-        ));
+        return Err(Error::Invalid("socket name must not be empty".into()));
     }
     if !socket.path.is_absolute() {
-        return Err(err(
-            io::ErrorKind::InvalidInput,
-            "socket path must be absolute",
-        ));
+        return Err(Error::Invalid("socket path must be absolute".into()));
     }
     Ok(())
-}
-
-fn socket_not_found(path: &Path) -> io::Error {
-    err(
-        io::ErrorKind::NotFound,
-        format!("no socket at {}", path.display()),
-    )
 }
 
 #[cfg(test)]
@@ -133,7 +110,7 @@ mod tests {
         let e = s
             .add_socket(AgentSocket::new("Again", "/tmp/custom.sock"))
             .unwrap_err();
-        assert_eq!(e.kind(), io::ErrorKind::AlreadyExists);
+        assert!(matches!(e, Error::SocketExists(_)), "{e:?}");
         assert!(
             s.add_socket(AgentSocket::new("Relative", "custom.sock"))
                 .is_err()
@@ -175,7 +152,7 @@ mod tests {
                 AgentSocket::new("X", "/tmp/other.sock"),
             )
             .unwrap_err();
-        assert_eq!(e.kind(), io::ErrorKind::AlreadyExists);
+        assert!(matches!(e, Error::SocketExists(_)), "{e:?}");
 
         s.update_socket(
             Path::new("/tmp/custom.sock"),
@@ -201,7 +178,7 @@ mod tests {
             let path = default.path.clone();
             s.add_missing_sockets([default]);
             let e = s.remove_socket(&path).unwrap_err();
-            assert_eq!(e.kind(), io::ErrorKind::InvalidInput);
+            assert!(matches!(e, Error::BuiltinNotRemovable), "{e:?}");
             s.set_socket_enabled(&path, false).unwrap();
         }
     }

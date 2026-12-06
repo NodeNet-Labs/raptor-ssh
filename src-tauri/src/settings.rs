@@ -16,7 +16,6 @@ mod sockets;
 mod store;
 
 use std::collections::BTreeMap;
-use std::io;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -98,8 +97,23 @@ impl Default for Settings {
     }
 }
 
-fn err(kind: io::ErrorKind, msg: impl Into<String>) -> io::Error {
-    io::Error::new(kind, msg.into())
+/// Why an edit to the settings was refused. The messages are shown to the user.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("{0}")]
+    Invalid(String),
+    #[error("a socket at {} already exists", .0.display())]
+    SocketExists(PathBuf),
+    #[error("no socket at {}", .0.display())]
+    SocketNotFound(PathBuf),
+    #[error("built-in sockets can be disabled but not removed")]
+    BuiltinNotRemovable,
+    #[error("the name \"{name}\" is already used by \"{used_by}\"")]
+    NameTaken { name: String, used_by: String },
+    #[error("the host \"{host}\" is already used by \"{used_by}\"")]
+    HostTaken { host: String, used_by: String },
+    #[error("no configured key {0}")]
+    KeyNotFound(String),
 }
 
 fn default_true() -> bool {

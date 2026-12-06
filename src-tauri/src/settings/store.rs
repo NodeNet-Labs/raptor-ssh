@@ -4,7 +4,7 @@ use std::io;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
-use super::{LoadStatus, Settings};
+use super::{Error, LoadStatus, Settings};
 
 pub struct SettingsStore {
     path: PathBuf,
@@ -91,7 +91,7 @@ impl SettingsStore {
     /// the caller can act on the new state before anyone else changes it.
     pub fn update(
         &self,
-        edit: impl FnOnce(&mut Settings) -> io::Result<()>,
+        edit: impl FnOnce(&mut Settings) -> Result<(), Error>,
     ) -> Result<MutexGuard<'_, Settings>, String> {
         if self.read_only {
             return Err(self
@@ -168,7 +168,7 @@ mod tests {
 
         let result = store.update(|s| {
             s.hide_include_prompt = true;
-            Err(io::Error::other("rejected"))
+            Err(Error::Invalid("rejected".into()))
         });
         assert_eq!(result.err().as_deref(), Some("rejected"));
         assert!(!store.read(|s| s.hide_include_prompt));

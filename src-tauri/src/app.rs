@@ -18,7 +18,7 @@ use crate::agent::{AgentSocket, SshKey};
 use crate::fsutil::expand_tilde;
 use crate::inventory::{self, Fetched, Snapshot};
 use crate::output::{self, IncludeOutcome, Layout, OutputStatus};
-use crate::settings::{KeyConfig, Settings, SettingsStore};
+use crate::settings::{self, KeyConfig, Settings, SettingsStore};
 
 /// Focus refreshes are skipped if the last refresh finished this recently.
 const FOCUS_DEBOUNCE: Duration = Duration::from_secs(2);
@@ -291,7 +291,7 @@ impl App {
     /// [`SettingsStore::update`]), then regenerate the ssh files.
     fn update_settings(
         &self,
-        f: impl FnOnce(&mut Settings) -> io::Result<()>,
+        f: impl FnOnce(&mut Settings) -> Result<(), settings::Error>,
     ) -> Result<(), String> {
         let settings = self.settings.update(f)?;
         self.generate_enabled.store(true, Ordering::Relaxed);

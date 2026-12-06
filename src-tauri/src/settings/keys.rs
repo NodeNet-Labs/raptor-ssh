@@ -1,11 +1,10 @@
 //! Rules for the configured keys in the settings: what a valid key
 //! configuration is, and adding, updating and removing one.
 
-use std::io;
 use std::path::PathBuf;
 
 use crate::agent::SshKey;
-use crate::settings::{ConfiguredKey, KeyConfig, Settings, err};
+use crate::settings::{ConfiguredKey, Error, KeyConfig, Settings};
 
 /// ssh_config keywords (lowercase) that have a dedicated field or are always
 /// written by the app, so they may not be set through [`KeyConfig::options`].
@@ -38,7 +37,7 @@ impl Settings {
         key: SshKey,
         last_socket: Option<PathBuf>,
         mut config: KeyConfig,
-    ) -> io::Result<()> {
+    ) -> Result<(), Error> {
         config.normalize();
         config.validate()?;
 
@@ -49,22 +48,16 @@ impl Settings {
             .filter(|k| k.key.fingerprint != key.fingerprint)
         {
             if other.config.file_stem() == stem {
-                return Err(err(
-                    io::ErrorKind::AlreadyExists,
-                    format!(
-                        "the name \"{}\" is already used by \"{}\"",
-                        config.name, other.config.name
-                    ),
-                ));
+                return Err(Error::NameTaken {
+                    name: config.name,
+                    used_by: other.config.name.clone(),
+                });
             }
             if other.config.host.eq_ignore_ascii_case(&config.host) {
-                return Err(err(
-                    io::ErrorKind::AlreadyExists,
-                    format!(
-                        "the host \"{}\" is already used by \"{}\"",
-                        config.host, other.config.name
-                    ),
-                ));
+                return Err(Error::HostTaken {
+                    host: config.host,
+                    used_by: other.config.name.clone(),
+                });
             }
         }
 
@@ -85,17 +78,12 @@ impl Settings {
         Ok(())
     }
 
-    pub fn unconfigure_key(&mut self, fingerprint: &str) -> io::Result<()> {
+    pub fn unconfigure_key(&mut self, fingerprint: &str) -> Result<(), Error> {
         let index = self
             .keys
             .iter()
             .position(|k| k.key.fingerprint == fingerprint)
-            .ok_or_else(|| {
-                err(
-                    io::ErrorKind::NotFound,
-                    format!("no configured key {fingerprint}"),
-                )
-            })?;
+            .ok_or_else(|| Error::KeyNotFound(fingerprint.to_owned()))?;
         self.keys.remove(index);
         Ok(())
     }
@@ -136,8 +124,8 @@ impl KeyConfig {
             .collect();
     }
 
-    fn validate(&self) -> io::Result<()> {
-        let invalid = |msg: String| Err(err(io::ErrorKind::InvalidInput, msg));
+    fn validate(&self) -> Result<(), Error> {
+        let invalid = |msg: String| Err(Error::Invalid(msg));
 
         if self.file_stem().is_empty() {
             return invalid("name must contain at least one letter or digit".into());
@@ -264,7 +252,7 @@ mod tests {
         ];
         for cfg in cases {
             let e = s.configure_key(key("a"), None, cfg.clone()).unwrap_err();
-            assert_eq!(e.kind(), io::ErrorKind::InvalidInput, "{cfg:?}");
+            assert!(matches!(e, Error::Invalid(_)), "{cfg:?}: {e:?}");
         }
         assert!(s.keys.is_empty());
     }
@@ -275,11 +263,11 @@ mod tests {
         let e = s
             .configure_key(key("b"), None, config("work-github", "other"))
             .unwrap_err();
-        assert_eq!(e.kind(), io::ErrorKind::AlreadyExists);
+        assert!(matches!(e, Error::NameTaken { .. }), "{e:?}");
         let e = s
             .configure_key(key("b"), None, config("Other", "GitHub-Work"))
             .unwrap_err();
-        assert_eq!(e.kind(), io::ErrorKind::AlreadyExists);
+        assert!(matches!(e, Error::HostTaken { .. }), "{e:?}");
 
         // Re-saving the same key with its own name and host is fine.
         s.configure_key(key("a"), None, config("Work GitHub", "github-work"))

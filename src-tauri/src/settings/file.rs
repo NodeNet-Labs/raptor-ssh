@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-use super::{CURRENT_VERSION, Settings, err};
+use super::{CURRENT_VERSION, Settings};
 use crate::fsutil::{unix_now, with_suffix, write_atomic};
 
 /// How [`Settings::load`] found the file.
@@ -30,7 +30,7 @@ impl Settings {
         dirs::config_dir()
             .map(|dir| dir.join("raptor-ssh").join("settings.json"))
             .ok_or_else(|| {
-                err(
+                io::Error::new(
                     io::ErrorKind::NotFound,
                     "could not determine the config directory",
                 )
@@ -62,7 +62,7 @@ impl Settings {
         if let Some(version) = value.get("version").and_then(|v| v.as_u64())
             && version > u64::from(CURRENT_VERSION)
         {
-            return Err(err(
+            return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 format!(
                     "settings file is version {version}, but this build only supports up to \
