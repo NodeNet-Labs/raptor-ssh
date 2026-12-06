@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use crate::files::expand_tilde;
-use crate::inventory::{self, Fetched};
+use crate::inventory::{self, Fetched, Target};
 use crate::output::{self, IncludeOutcome, Layout};
 use crate::settings::{self, KeyConfig, Prefs, Settings};
 use crate::view::{self, AppView};
@@ -131,7 +131,7 @@ impl App {
     // ---- internals ----
 
     fn refresh_locked(&self, state: &mut State) -> AppView {
-        let fetched = inventory::fetch_all(inventory::current_targets(&state.settings));
+        let fetched = inventory::fetch_all(state.targets());
         let changed = state.settings.update_from(&fetched);
         state.fetched = Some(fetched);
         let save_error = if changed {
@@ -178,7 +178,7 @@ impl App {
     fn view_of(&self, state: &State, error: Option<String>) -> AppView {
         view::build(
             &state.settings,
-            &inventory::current_targets(&state.settings),
+            &state.targets(),
             state.fetched.as_ref(),
             self.layout.as_ref(),
             error,
@@ -187,6 +187,11 @@ impl App {
 }
 
 impl State {
+    fn targets(&self) -> Vec<Target> {
+        let settings = &self.settings;
+        inventory::current_targets(&settings.sockets, settings.prefs.include_env_socket)
+    }
+
     /// A key to configure: the saved copy if configured, else the live one
     /// (with the socket it's on).
     fn find_key(&self, fingerprint: &str) -> Option<(SshKey, Option<PathBuf>)> {

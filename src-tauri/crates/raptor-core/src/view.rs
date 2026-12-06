@@ -3,6 +3,7 @@
 //! `~/.ssh/config` to tell whether it includes the generated config.
 
 use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
 
 use serde::Serialize;
 
@@ -126,7 +127,7 @@ pub fn build(
     AppView {
         sockets,
         keys,
-        refreshed_at: fetched.map(|f| f.at),
+        refreshed_at: fetched.map(|f| f.at.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())),
         prefs: settings.prefs.clone(),
         output: output_status(layout, error),
     }

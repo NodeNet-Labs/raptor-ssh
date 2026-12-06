@@ -10,11 +10,10 @@ use std::collections::HashMap;
 use std::io;
 use std::path::PathBuf;
 use std::thread;
+use std::time::SystemTime;
 
 use serde::Serialize;
 
-use crate::files::unix_now;
-use crate::settings::Settings;
 use raptor_agents::{AgentSocket, SshKey, fetch_keys};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -47,8 +46,8 @@ pub enum FetchOutcome {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Fetched {
     pub results: Vec<(Target, FetchOutcome)>,
-    /// Unix seconds when the checks ran.
-    pub at: u64,
+    /// When the checks ran.
+    pub at: SystemTime,
 }
 
 /// A socket a key was seen on.
@@ -61,17 +60,17 @@ pub struct SocketRef {
 /// Sockets to check: the built-in locations, then the custom sockets, then
 /// `$SSH_AUTH_SOCK` if enabled. Each path appears once.
 fn targets(
-    settings: &Settings,
+    custom: &[AgentSocket],
+    include_env: bool,
     builtins: Vec<AgentSocket>,
     env: Option<AgentSocket>,
 ) -> Vec<Target> {
-    let env = env.filter(|_| settings.prefs.include_env_socket);
+    let env = env.filter(|_| include_env);
     let candidates = builtins
         .into_iter()
         .map(|socket| (socket, SocketKind::Builtin))
         .chain(
-            settings
-                .sockets
+            custom
                 .iter()
                 .map(|socket| (socket.clone(), SocketKind::Custom)),
         )
@@ -87,8 +86,13 @@ fn targets(
 }
 
 /// [`targets`] with this machine's built-in locations and `$SSH_AUTH_SOCK`.
-pub fn current_targets(settings: &Settings) -> Vec<Target> {
-    targets(settings, AgentSocket::defaults(), AgentSocket::from_env())
+pub fn current_targets(custom: &[AgentSocket], include_env: bool) -> Vec<Target> {
+    targets(
+        custom,
+        include_env,
+        AgentSocket::defaults(),
+        AgentSocket::from_env(),
+    )
 }
 
 fn fetch(socket: &AgentSocket) -> FetchOutcome {
@@ -108,7 +112,7 @@ fn fetch(socket: &AgentSocket) -> FetchOutcome {
 
 /// Check every target in parallel; total time is bounded by the slowest one.
 pub fn fetch_all(targets: Vec<Target>) -> Fetched {
-    let at = unix_now();
+    let at = SystemTime::now();
     let outcomes: Vec<FetchOutcome> = thread::scope(|scope| {
         let handles: Vec<_> = targets
             .iter()
@@ -180,12 +184,12 @@ pub(crate) mod testutil {
     pub fn fetched(results: Vec<(Target, FetchOutcome)>) -> Fetched {
         Fetched {
             results,
-            at: 1_700_000_000,
+            at: SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000),
         }
     }
 
-    pub fn settings_with(sockets: &[AgentSocket]) -> Settings {
-        let mut s = Settings::default();
+    pub fn settings_with(sockets: &[AgentSocket]) -> crate::settings::Settings {
+        let mut s = crate::settings::Settings::default();
         for socket in sockets {
             s.add_socket(socket.clone()).unwrap();
         }
@@ -207,9 +211,9 @@ mod tests {
 
     #[test]
     fn targets_are_builtins_then_custom_then_env() {
-        let s = settings_with(&[sock("A", "/a.sock")]);
         let t = targets(
-            &s,
+            &[sock("A", "/a.sock")],
+            true,
             vec![sock("B", "/b.sock")],
             Some(sock("SSH_AUTH_SOCK", "/env.sock")),
         );
@@ -225,18 +229,16 @@ mod tests {
 
     #[test]
     fn env_socket_respects_setting_and_dedupes() {
-        let mut s = Settings::default();
         let env = || Some(sock("SSH_AUTH_SOCK", "/b.sock"));
 
         // Env pointing at a built-in path is checked as the built-in, so it
         // can go into the ssh config.
         assert_eq!(
-            paths(&targets(&s, vec![sock("B", "/b.sock")], env())),
+            paths(&targets(&[], true, vec![sock("B", "/b.sock")], env())),
             vec![("/b.sock", SocketKind::Builtin)]
         );
 
-        s.prefs.include_env_socket = false;
-        assert!(targets(&s, vec![], env()).is_empty());
+        assert!(targets(&[], false, vec![], env()).is_empty());
     }
 
     // ---- fetch ----
