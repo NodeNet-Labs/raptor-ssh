@@ -3,8 +3,7 @@
 //! 2. [`fetch_all`]: query them in parallel.
 //! 3. [`live_keys`]: the keys they report, by fingerprint.
 //!
-//! [`Settings::update_from`] folds that into the settings, and [`crate::view`]
-//! builds what to show.
+//! The app then folds the keys into its settings and builds what to show.
 
 use std::collections::HashMap;
 use std::io;
@@ -14,7 +13,7 @@ use std::time::SystemTime;
 
 use serde::Serialize;
 
-use raptor_agents::{AgentSocket, SshKey, fetch_keys};
+use crate::{AgentSocket, SshKey, fetch_keys};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -164,43 +163,13 @@ pub fn live_keys(fetched: &Fetched) -> Vec<(SshKey, Vec<SocketRef>)> {
     live
 }
 
-/// Fixtures for the inventory and view tests.
-#[cfg(test)]
-pub(crate) mod testutil {
-    use super::*;
-
-    pub fn sock(name: &str, path: &str) -> AgentSocket {
-        AgentSocket::new(name, path)
-    }
-
-    pub fn result(
-        socket: AgentSocket,
-        kind: SocketKind,
-        outcome: FetchOutcome,
-    ) -> (Target, FetchOutcome) {
-        (Target { socket, kind }, outcome)
-    }
-
-    pub fn fetched(results: Vec<(Target, FetchOutcome)>) -> Fetched {
-        Fetched {
-            results,
-            at: SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000),
-        }
-    }
-
-    pub fn settings_with(sockets: &[AgentSocket]) -> crate::settings::Settings {
-        let mut s = crate::settings::Settings::default();
-        for socket in sockets {
-            s.add_socket(socket.clone()).unwrap();
-        }
-        s
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::testutil::*;
     use super::*;
+
+    fn sock(name: &str, path: &str) -> AgentSocket {
+        AgentSocket::new(name, path)
+    }
 
     fn paths(targets: &[Target]) -> Vec<(&str, SocketKind)> {
         targets

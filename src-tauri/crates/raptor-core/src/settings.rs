@@ -166,10 +166,12 @@ pub enum Error {
     KeyNotFound(String),
 }
 
-/// Shared fixtures for the settings tests.
+/// Shared fixtures for the core tests.
 #[cfg(test)]
 pub(crate) mod testutil {
     use super::*;
+    use raptor_agents::inventory::{FetchOutcome, Fetched, SocketKind, Target};
+    use std::time::{Duration, UNIX_EPOCH};
 
     pub fn key(fp: &str, comment: Option<&str>) -> SshKey {
         SshKey {
@@ -200,6 +202,33 @@ pub(crate) mod testutil {
         cfg.options.insert("ForwardAgent".into(), "yes".into());
         s.configure_key(key("a", None), Some("/tmp/custom.sock".into()), cfg)
             .unwrap();
+        s
+    }
+
+    pub fn sock(name: &str, path: &str) -> AgentSocket {
+        AgentSocket::new(name, path)
+    }
+
+    pub fn result(
+        socket: AgentSocket,
+        kind: SocketKind,
+        outcome: FetchOutcome,
+    ) -> (Target, FetchOutcome) {
+        (Target { socket, kind }, outcome)
+    }
+
+    pub fn fetched(results: Vec<(Target, FetchOutcome)>) -> Fetched {
+        Fetched {
+            results,
+            at: UNIX_EPOCH + Duration::from_secs(1_700_000_000),
+        }
+    }
+
+    pub fn settings_with(sockets: &[AgentSocket]) -> Settings {
+        let mut s = Settings::default();
+        for socket in sockets {
+            s.add_socket(socket.clone()).unwrap();
+        }
         s
     }
 }

@@ -7,10 +7,10 @@ use std::time::UNIX_EPOCH;
 
 use serde::Serialize;
 
-use crate::inventory::{FetchOutcome, Fetched, SocketKind, SocketRef, Target, live_keys};
 use crate::output::{self, Layout, OutputStatus};
 use crate::settings::{KeyConfig, Prefs, Settings};
 use raptor_agents::SshKey;
+use raptor_agents::inventory::{FetchOutcome, Fetched, SocketKind, SocketRef, Target, live_keys};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct AppView {
@@ -169,8 +169,8 @@ fn output_status(layout: Option<&Layout>, error: Option<String>) -> OutputStatus
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::inventory::testutil::*;
     use crate::settings::testutil::{config, key};
+    use crate::settings::testutil::{fetched, result, settings_with, sock};
 
     /// The view after a check of exactly the sockets in `fetched`.
     fn view_of(settings: &Settings, fetched: &Fetched) -> AppView {

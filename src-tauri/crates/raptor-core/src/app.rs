@@ -10,10 +10,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use crate::files::expand_tilde;
-use crate::inventory::{self, Fetched, Target};
 use crate::output::{self, IncludeOutcome, Layout};
 use crate::settings::{self, KeyConfig, Prefs, Settings};
 use crate::view::{self, AppView};
+use raptor_agents::inventory::{self, Fetched, Target};
 use raptor_agents::{AgentSocket, SshKey};
 
 pub struct App {

@@ -3,7 +3,6 @@
 
 mod app;
 mod files;
-mod inventory;
 mod output;
 mod settings;
 mod view;

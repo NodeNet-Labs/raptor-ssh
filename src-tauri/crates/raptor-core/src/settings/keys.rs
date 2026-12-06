@@ -3,9 +3,9 @@
 
 use std::path::PathBuf;
 
-use crate::inventory::{Fetched, live_keys};
 use crate::settings::{ConfiguredKey, Error, KeyConfig, Settings};
 use raptor_agents::SshKey;
+use raptor_agents::inventory::{Fetched, live_keys};
 
 /// ssh_config keywords (lowercase) that have a dedicated field or are always
 /// written by the app, so they may not be set through [`KeyConfig::options`].
@@ -207,9 +207,8 @@ fn is_token(s: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::inventory::testutil::{fetched, result, settings_with, sock};
-    use crate::inventory::{FetchOutcome, SocketKind};
-    use crate::settings::testutil::{config, key, sample};
+    use crate::settings::testutil::{config, fetched, key, result, sample, settings_with, sock};
+    use raptor_agents::inventory::{FetchOutcome, SocketKind};
     use std::path::Path;
 
     #[test]
