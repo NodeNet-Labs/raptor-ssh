@@ -6,7 +6,9 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// `settings.json`. Created on startup and never serialized.
+/// `settings.json`. Created on startup and never serialized. `Default` (an
+/// empty path) only lets `Settings` derive it for serde; real ones come from
+/// [`SettingsFile::new`].
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SettingsFile {
     path: PathBuf,

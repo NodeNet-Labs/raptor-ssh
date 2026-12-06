@@ -169,8 +169,7 @@ fn output_status(layout: Option<&Layout>, error: Option<String>) -> OutputStatus
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::settings::testutil::{config, key};
-    use crate::settings::testutil::{fetched, result, settings_with, sock};
+    use crate::settings::testutil::{config, fetched, key, result, settings_with, sock};
 
     /// The view after a check of exactly the sockets in `fetched`.
     fn view_of(settings: &Settings, fetched: &Fetched) -> AppView {

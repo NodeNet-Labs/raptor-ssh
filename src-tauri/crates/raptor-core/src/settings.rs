@@ -104,29 +104,27 @@ impl Settings {
     /// parse is backed up so the defaults can be saved in its place without
     /// losing it.
     fn load(file: SettingsFile) -> io::Result<(Self, Option<String>)> {
-        let parsed = match file.read() {
-            Ok(Some(bytes)) => serde_json::from_slice::<Self>(&bytes).map_err(|e| e.to_string()),
+        let problem = match file.read() {
             Ok(None) => return Ok((Self::empty(file), None)),
-            Err(e) => Err(e.to_string()),
+            Ok(Some(bytes)) => match serde_json::from_slice::<Self>(&bytes) {
+                Ok(mut settings) => {
+                    // Older versions saved the built-in locations they had found.
+                    settings
+                        .sockets
+                        .retain(|s| !AgentSocket::is_builtin(&s.path));
+                    return Ok((Self { file, ..settings }, None));
+                }
+                Err(e) => e.to_string(),
+            },
+            Err(e) => e.to_string(),
         };
-        match parsed {
-            Ok(mut settings) => {
-                // Older versions saved the built-in locations they had found.
-                settings
-                    .sockets
-                    .retain(|s| !AgentSocket::is_builtin(&s.path));
-                Ok((Self { file, ..settings }, None))
-            }
-            Err(e) => {
-                let backup = file.backup()?;
-                let warning = format!(
-                    "Your settings file couldn't be read ({e}). It was moved to {} and your \
-                     settings were reset.",
-                    backup.display()
-                );
-                Ok((Self::empty(file), Some(warning)))
-            }
-        }
+        let backup = file.backup()?;
+        let warning = format!(
+            "Your settings file couldn't be read ({problem}). It was moved to {} and your \
+             settings were reset.",
+            backup.display()
+        );
+        Ok((Self::empty(file), Some(warning)))
     }
 
     /// The defaults, to be saved to `file`.
