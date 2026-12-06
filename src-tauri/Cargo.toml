@@ -1,6 +1,6 @@
 [package]
 name = "raptor-ssh"
-version = "0.1.1"
+version = "0.2.0"
 description = "A lightweight and fast SSH application."
 authors = ["you"]
 edition = "2024"
@@ -21,7 +21,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
-raptor = { version = "0.1.1", path = "crates/raptor" }
+raptor = { version = "0.2.0", path = "crates/raptor" }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
