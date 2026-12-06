@@ -235,10 +235,9 @@ mod tests {
             SocketKind::Custom,
             FetchOutcome::Online(vec![key("x", Some("laptop"))]),
         )]);
-        let changed = s.update_from(&f);
+        s.update_from(&f);
         let snap = view_of(&s, &f);
 
-        assert!(!changed);
         assert!(s.keys.is_empty());
         assert_eq!(snap.keys.len(), 1);
         let view = &snap.keys[0];
@@ -277,10 +276,9 @@ mod tests {
             SocketKind::Custom,
             FetchOutcome::Offline,
         )]);
-        let changed = s.update_from(&f);
+        s.update_from(&f);
         let snap = view_of(&s, &f);
 
-        assert!(!changed);
         let view = &snap.keys[0];
         assert_eq!(view.config.as_ref().unwrap().name, "Work");
         assert!(view.sockets.is_empty());

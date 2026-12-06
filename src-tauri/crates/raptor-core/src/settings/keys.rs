@@ -96,10 +96,8 @@ impl Settings {
 
     /// Fold a socket check into the configured keys: those online get their
     /// stored key copy and `last_socket` updated. Unconfigured keys are never
-    /// saved. Returns whether anything changed, so callers only write the
-    /// file when needed.
-    pub fn update_from(&mut self, fetched: &Fetched) -> bool {
-        let mut changed = false;
+    /// saved.
+    pub fn update_from(&mut self, fetched: &Fetched) {
         let live = live_keys(fetched);
         for configured in &mut self.keys {
             let Some((key, refs)) = live
@@ -108,17 +106,9 @@ impl Settings {
             else {
                 continue;
             };
-            if configured.key != *key {
-                configured.key = key.clone();
-                changed = true;
-            }
-            let first = Some(refs[0].path.clone());
-            if configured.last_socket != first {
-                configured.last_socket = first;
-                changed = true;
-            }
+            configured.key = key.clone();
+            configured.last_socket = Some(refs[0].path.clone());
         }
-        changed
     }
 }
 
@@ -353,11 +343,9 @@ mod tests {
                 FetchOutcome::Online(vec![key("x", Some("new"))]),
             ),
         ]);
-        let changed = s.update_from(&f);
+        s.update_from(&f);
 
-        assert!(changed);
         assert_eq!(s.keys[0].key.comment.as_deref(), Some("new"));
         assert_eq!(s.keys[0].last_socket.as_deref(), Some(Path::new("/b.sock")));
-        assert!(!s.update_from(&f));
     }
 }

@@ -132,13 +132,9 @@ impl App {
 
     fn refresh_locked(&self, state: &mut State) -> AppView {
         let fetched = inventory::fetch_all(state.targets());
-        let changed = state.settings.update_from(&fetched);
+        state.settings.update_from(&fetched);
         state.fetched = Some(fetched);
-        let save_error = if changed {
-            state.settings.save().err()
-        } else {
-            None
-        };
+        let save_error = state.settings.save().err();
         let output_error = self.generate(&state.settings);
         // The UI shows one error; a failed save matters more.
         self.view_of(state, save_error.or(output_error))
