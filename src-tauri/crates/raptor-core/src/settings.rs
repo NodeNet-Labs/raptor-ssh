@@ -6,14 +6,12 @@
 //!
 //! This file holds the stored types. The rest is split by concern:
 //! - `file`: reading and writing `settings.json`.
-//! - [`SettingsStore`]: the one in-memory copy, kept in step with the file.
 //! - `sockets`: rules for editing the custom agent sockets.
 //! - `keys`: rules for editing the configured keys.
 
 mod file;
 mod keys;
 mod sockets;
-mod store;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -21,8 +19,6 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 
 use raptor_agents::{AgentSocket, SshKey};
-
-pub use store::SettingsStore;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -46,9 +42,6 @@ pub struct Prefs {
     /// Check the agents when the app starts. When off, the app opens with
     /// the saved keys and no agent is contacted until the user refreshes.
     pub refresh_on_launch: bool,
-    /// Check the agents whenever the window gains focus. Off by default:
-    /// a locked password manager asks to be unlocked on every check.
-    pub refresh_on_focus: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -86,7 +79,6 @@ impl Default for Prefs {
             include_env_socket: true,
             hide_include_prompt: false,
             refresh_on_launch: true,
-            refresh_on_focus: false,
         }
     }
 }

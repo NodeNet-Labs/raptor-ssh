@@ -115,20 +115,6 @@ export function SettingsDialog({ appView, apply, onOpenInclude, onClose }: Props
               <span className="field__hint">When off, saved keys are shown until you refresh.</span>
             </span>
           </label>
-          <label className="check">
-            <input
-              type="checkbox"
-              role="switch"
-              className="switch"
-              checked={prefs.refresh_on_focus}
-              disabled={busy}
-              onChange={(e) => run(() => api.setPrefs({ ...prefs, refresh_on_focus: e.target.checked }))}
-            />
-            <span>
-              Check agents when the window is focused
-              <span className="field__hint">At most once every 2 seconds.</span>
-            </span>
-          </label>
         </section>
 
         <section className="ssh-config">

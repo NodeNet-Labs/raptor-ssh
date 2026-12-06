@@ -1,67 +1,23 @@
-//! Tauri glue: the commands, the refresh triggers, and the events [`App`]
-//! sends, emitted to the frontend.
+//! Tauri glue: the commands, each run off the main thread.
 
 use std::path::PathBuf;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Manager, State};
 
-use raptor_core::{App, AppEvent, AppView, IncludeOutcome, KeyConfig, Layout, Prefs, Settings};
-
-pub const VIEW_EVENT: &str = "view-updated";
-/// Sent when a socket check begins (not for re-merges); the next
-/// [`VIEW_EVENT`] marks its end.
-pub const REFRESH_STARTED_EVENT: &str = "refresh-started";
+use raptor_core::{App, AppView, IncludeOutcome, KeyConfig, Layout, Prefs, Settings};
 
 /// The app, with its settings and ssh files in their real locations.
-pub fn open_app(handle: AppHandle) -> App {
-    App::open(
-        Settings::default_path(),
-        Layout::from_home_dir().ok(),
-        Box::new(move |event| emit(&handle, event)),
-    )
+pub fn open_app() -> App {
+    App::open(Settings::default_path(), Layout::from_home_dir().ok())
 }
 
-fn emit(handle: &AppHandle, event: AppEvent) {
-    let _ = match event {
-        AppEvent::RefreshStarted => handle.emit(REFRESH_STARTED_EVENT, ()),
-        AppEvent::View(view) => handle.emit(VIEW_EVENT, view),
-    };
-}
-
-/// Window focus handler: if enabled in the settings, refresh in the
-/// background, debounced.
-pub fn on_focus(app: &AppHandle) {
-    match app.try_state::<App>() {
-        Some(state) if state.prefs().refresh_on_focus => {}
-        _ => return,
-    }
-    let app = app.clone();
-    tauri::async_runtime::spawn_blocking(move || app.state::<App>().refresh_if_idle());
-}
-
-/// At launch: refresh in the background (so the window opens immediately)
-/// if enabled in the settings, else show the saved keys unchecked.
-pub fn on_launch(app: &AppHandle) {
-    let state = app.state::<App>();
-    if !state.prefs().refresh_on_launch {
-        state.show_unchecked();
-        return;
-    }
-    let app = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        app.state::<App>().refresh();
-    });
-}
-
-// ---- commands ----
-//
 // Argument names are snake_case on the JS side too, matching the JSON shapes.
 
-/// `None` while the launch refresh is still running.
+/// The current state, without contacting any agent.
 #[tauri::command(rename_all = "snake_case")]
-pub fn get_view(state: State<'_, App>) -> Option<AppView> {
-    state.view()
+pub async fn get_view(app: AppHandle) -> Result<AppView, String> {
+    blocking(app, |state| Ok(state.view())).await
 }
 
 /// A problem loading the settings file, to show once at startup.
@@ -119,10 +75,9 @@ pub async fn add_include(app: AppHandle) -> Result<AddIncludeResponse, String> {
     .await
 }
 
-// ---- helpers ----
-
-/// Run `f` on Tauri's blocking pool: socket checks can take up to the agent
-/// timeout and must never run on the main thread.
+/// Run `f` on Tauri's blocking pool: every command waits for the app's lock,
+/// which a refresh holds while it checks the agents, so none may run on the
+/// main thread.
 async fn blocking<T, F>(app: AppHandle, f: F) -> Result<T, String>
 where
     T: Send + 'static,

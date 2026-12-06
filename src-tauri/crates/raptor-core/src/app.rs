@@ -1,184 +1,125 @@
 //! The app's state and behaviour, independent of Tauri.
 //!
-//! Every refresh (launch and window focus when enabled in the settings, the
-//! Refresh button, socket edits) sends [`AppEvent::RefreshStarted`] when it
-//! begins checking sockets and ends by sending [`AppEvent::View`] with
-//! the new [`AppView`]. Methods also return the view directly.
-//!
-//! With the launch check off, the app starts from the saved state alone
-//! and contacts no agent until something asks for a refresh.
+//! Every method locks the one [`State`] for its whole run, so they never
+//! interleave: a refresh holds it while the agents are checked, which the
+//! agent timeout keeps short. Each returns the new [`AppView`]. Only
+//! [`App::refresh`], the socket edits and turning the `$SSH_AUTH_SOCK` check
+//! on or off contact an agent.
 
 mod view;
 
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, TryLockError};
-use std::time::{Duration, Instant};
+use std::sync::{Mutex, MutexGuard};
 
 use crate::files::expand_tilde;
 use crate::inventory::{self, Fetched, Inventory};
 use crate::output::{self, IncludeOutcome, Layout};
-use crate::settings::{self, KeyConfig, Prefs, Settings, SettingsStore};
+use crate::settings::{self, KeyConfig, Prefs, Settings};
 use raptor_agents::{AgentSocket, SshKey};
 
 pub use view::AppView;
 
-/// Focus refreshes are skipped if the last refresh finished this recently.
-const FOCUS_DEBOUNCE: Duration = Duration::from_secs(2);
-
-pub enum AppEvent<'a> {
-    /// A socket check began (not sent for re-merges); the next
-    /// [`AppEvent::View`] marks its end.
-    RefreshStarted,
-    View(&'a AppView),
-}
-
-pub type EventSink = Box<dyn Fn(AppEvent<'_>) + Send + Sync>;
-
 pub struct App {
-    settings: SettingsStore,
-    live: Mutex<Live>,
-    /// Held for the whole of a refresh or re-merge so they never interleave
-    /// (an older result can't overwrite a newer one). Holds the time the last
-    /// socket check finished, for the focus debounce.
-    refresh_lock: Mutex<Option<Instant>>,
+    state: Mutex<State>,
+    /// `None` when the settings can't be saved this session (see
+    /// [`Settings::open`]). The ssh files aren't written either then: the
+    /// settings in memory are defaults, and generating from them would
+    /// empty them.
+    save_path: Option<PathBuf>,
     /// Where the generated ssh files go; `None` if home is unknown.
     layout: Option<Layout>,
-    /// Last failure writing the generated files.
-    output_error: Mutex<Option<String>>,
-    /// Last failure saving the settings file; cleared by the next save.
-    save_error: Mutex<Option<String>>,
-    /// Sent while the refresh lock is held, so events arrive in order.
-    emit: EventSink,
+    /// A problem loading the settings file, to show once at startup.
+    settings_warning: Option<String>,
 }
 
-#[derive(Default)]
-struct Live {
-    /// Last socket check results, re-used when only key settings change.
-    /// `None` until the first check.
+struct State {
+    settings: Settings,
+    /// The last socket check, reused when only key settings change. `None`
+    /// until the first check.
     fetched: Option<Fetched>,
-    /// `None` until the launch refresh finishes (or the unchecked view
-    /// is shown), so the UI can tell "loading" from "not checked".
-    view: Option<AppView>,
 }
 
 impl App {
-    pub fn open(settings_path: Option<PathBuf>, layout: Option<Layout>, emit: EventSink) -> Self {
-        let settings = SettingsStore::open(settings_path);
-        let app = Self {
-            settings,
-            live: Mutex::new(Live::default()),
-            refresh_lock: Mutex::new(None),
+    pub fn open(settings_path: Option<PathBuf>, layout: Option<Layout>) -> Self {
+        let opened = Settings::open(settings_path);
+        Self {
+            state: Mutex::new(State {
+                settings: opened.settings,
+                fetched: None,
+            }),
+            save_path: opened.save_path,
             layout,
-            output_error: Mutex::new(None),
-            save_error: Mutex::new(None),
-            emit,
-        };
-        // Recreate the files in case they were deleted by hand.
-        app.settings.read(|settings| app.generate(settings));
-        app
+            settings_warning: opened.warning,
+        }
     }
 
-    /// `None` while the launch refresh is still running.
-    pub fn view(&self) -> Option<AppView> {
-        lock(&self.live).view.clone()
+    /// The current state, without contacting any agent.
+    pub fn view(&self) -> AppView {
+        let state = lock(&self.state);
+        self.view_of(&state, None)
     }
 
-    /// A problem loading the settings file, to show once at startup.
     pub fn settings_warning(&self) -> Option<&str> {
-        self.settings.warning()
+        self.settings_warning.as_deref()
     }
 
-    pub fn prefs(&self) -> Prefs {
-        self.settings.read(|s| s.prefs.clone())
-    }
-
-    /// Check all sockets, merge, save if needed, store and emit. Blocking.
+    /// Check all sockets, update the saved keys from what they report and
+    /// write the ssh files.
     pub fn refresh(&self) -> AppView {
-        let mut last = lock(&self.refresh_lock);
-        let view = self.fetch_and_apply();
-        *last = Some(Instant::now());
-        view
-    }
-
-    /// Refresh unless one is running or one finished within [`FOCUS_DEBOUNCE`].
-    pub fn refresh_if_idle(&self) {
-        let mut last = match self.refresh_lock.try_lock() {
-            Ok(guard) => guard,
-            Err(TryLockError::WouldBlock) => return,
-            Err(TryLockError::Poisoned(p)) => p.into_inner(),
-        };
-        if last.is_some_and(|t| t.elapsed() < FOCUS_DEBOUNCE) {
-            return;
-        }
-        self.fetch_and_apply();
-        *last = Some(Instant::now());
-    }
-
-    /// Re-merge the last socket results without touching the sockets; used
-    /// after key and app settings change, so the UI updates instantly. If
-    /// the agents haven't been checked yet, they still aren't.
-    fn remerge(&self) -> AppView {
-        let _guard = lock(&self.refresh_lock);
-        let fetched = lock(&self.live).fetched.clone();
-        match fetched {
-            Some(fetched) => self.apply(fetched),
-            None => self.apply_unchecked(),
-        }
-    }
-
-    /// Show the saved keys without checking any socket. Used at launch when
-    /// the launch refresh is off.
-    pub fn show_unchecked(&self) {
-        let _guard = lock(&self.refresh_lock);
-        self.apply_unchecked();
+        self.refresh_locked(&mut lock(&self.state))
     }
 
     // ---- edits ----
     //
-    // Each saves the settings, regenerates the ssh files and returns the new
-    // view. Socket changes check the agents again; the rest re-merge.
+    // Each saves the settings, writes the ssh files and returns the new view.
+    // Socket edits check the agents again.
 
     /// `path` may start with `~/`.
     pub fn add_socket(&self, name: &str, path: &str) -> Result<AppView, String> {
         let socket = AgentSocket::new(name.trim(), expand_tilde(path));
-        self.update_settings(|s| s.add_socket(socket))?;
-        Ok(self.refresh())
+        let mut state = lock(&self.state);
+        self.save_edit(&mut state, |s| s.add_socket(socket))?;
+        Ok(self.refresh_locked(&mut state))
     }
 
     pub fn remove_socket(&self, path: &Path) -> Result<AppView, String> {
-        self.update_settings(|s| s.remove_socket(path))?;
-        Ok(self.refresh())
+        let mut state = lock(&self.state);
+        self.save_edit(&mut state, |s| s.remove_socket(path))?;
+        Ok(self.refresh_locked(&mut state))
     }
 
     /// Create or update a key's settings. An unconfigured key must currently
     /// be online (it only exists in the live view).
     pub fn configure_key(&self, fingerprint: &str, config: KeyConfig) -> Result<AppView, String> {
-        let (key, last_socket) = self
+        let mut state = lock(&self.state);
+        let (key, last_socket) = state
             .find_key(fingerprint)
             .ok_or("This key isn't available anymore. Is its password manager still running?")?;
-        self.update_settings(|s| s.configure_key(key, last_socket, config))?;
-        Ok(self.remerge())
+        self.save_edit(&mut state, |s| s.configure_key(key, last_socket, config))?;
+        Ok(self.write_files(&state))
     }
 
     /// Forget a key's settings. If its agent is offline, it disappears.
     pub fn unconfigure_key(&self, fingerprint: &str) -> Result<AppView, String> {
-        self.update_settings(|s| s.unconfigure_key(fingerprint))?;
-        Ok(self.remerge())
+        let mut state = lock(&self.state);
+        self.save_edit(&mut state, |s| s.unconfigure_key(fingerprint))?;
+        Ok(self.write_files(&state))
     }
 
     /// Replace the app's options. Turning the `$SSH_AUTH_SOCK` check on or
     /// off changes which agents are listed, so that checks them again.
     pub fn set_prefs(&self, prefs: Prefs) -> Result<AppView, String> {
-        let mut env_socket_changed = false;
-        self.update_settings(|s| {
-            env_socket_changed = s.prefs.include_env_socket != prefs.include_env_socket;
+        let mut state = lock(&self.state);
+        let env_socket_changed =
+            state.settings.prefs.include_env_socket != prefs.include_env_socket;
+        self.save_edit(&mut state, |s| {
             s.prefs = prefs;
             Ok(())
         })?;
         Ok(if env_socket_changed {
-            self.refresh()
+            self.refresh_locked(&mut state)
         } else {
-            self.remerge()
+            self.write_files(&state)
         })
     }
 
@@ -194,112 +135,95 @@ impl App {
                 layout.display(&layout.main_config())
             )
         })?;
-        Ok((outcome, self.remerge()))
+        Ok((outcome, self.view()))
     }
 
     // ---- internals ----
 
-    /// Caller must hold `refresh_lock`.
-    fn apply_unchecked(&self) -> AppView {
-        let view = self.settings.read(|settings| {
-            let targets = inventory::current_targets(settings);
-            self.view_of(settings, inventory::view(settings, &targets, None))
-        });
-        *lock(&self.live) = Live {
-            fetched: None,
-            view: Some(view.clone()),
+    fn refresh_locked(&self, state: &mut State) -> AppView {
+        let fetched = inventory::fetch_all(inventory::current_targets(&state.settings));
+        let changed = inventory::update(&mut state.settings, &fetched);
+        state.fetched = Some(fetched);
+        let save_error = if changed {
+            self.save(&state.settings).err()
+        } else {
+            None
         };
-        (self.emit)(AppEvent::View(&view));
-        view
+        let output_error = self.generate(&state.settings);
+        // The UI shows one error; a failed save matters more.
+        self.view_of(state, save_error.or(output_error))
     }
 
-    /// Caller must hold `refresh_lock`.
-    fn fetch_and_apply(&self) -> AppView {
-        (self.emit)(AppEvent::RefreshStarted);
-        // Settings lock is released before any socket I/O.
-        let targets = self.settings.read(inventory::current_targets);
-        let fetched = inventory::fetch_all(targets);
-        self.apply(fetched)
-    }
-
-    /// Caller must hold `refresh_lock`.
-    fn apply(&self, fetched: Fetched) -> AppView {
-        let view = {
-            let synced = self
-                .settings
-                .sync(|settings| inventory::update(settings, &fetched));
-            *lock(&self.save_error) = synced.saved.err().map(|e| {
-                format!(
-                    "couldn't save settings: {e}. Raptor SSH will try again \
-                     on the next refresh."
-                )
-            });
-            if synced.changed {
-                // A key's comment or socket may have changed: regenerate.
-                self.generate(&synced.settings);
-            }
-            let targets = inventory::current_targets(&synced.settings);
-            let inventory = inventory::view(&synced.settings, &targets, Some(&fetched));
-            self.view_of(&synced.settings, inventory)
-        };
-        *lock(&self.live) = Live {
-            fetched: Some(fetched),
-            view: Some(view.clone()),
-        };
-        (self.emit)(AppEvent::View(&view));
-        view
-    }
-
-    /// Apply `f` to a copy of the settings and save it (see
-    /// [`SettingsStore::update`]), then regenerate the ssh files.
-    fn update_settings(
+    /// Apply `edit` to a copy of the settings and save it; the settings in
+    /// memory only change if both succeed.
+    fn save_edit(
         &self,
-        f: impl FnOnce(&mut Settings) -> Result<(), settings::Error>,
+        state: &mut State,
+        edit: impl FnOnce(&mut Settings) -> Result<(), settings::Error>,
     ) -> Result<(), String> {
-        let settings = self.settings.update(f)?;
-        *lock(&self.save_error) = None;
-        self.generate(&settings);
+        let mut next = state.settings.clone();
+        edit(&mut next).map_err(|e| e.to_string())?;
+        self.save(&next)?;
+        state.settings = next;
         Ok(())
     }
 
-    /// Write `~/.ssh/raptor-ssh/` from `settings`, recording any error for
-    /// the UI. Callers hold the settings lock, so writes never interleave.
-    fn generate(&self, settings: &Settings) {
-        if !self.settings.can_save() {
-            return;
-        }
-        let Some(layout) = &self.layout else { return };
-        let result = output::write(&output::render(settings, layout), layout);
-        *lock(&self.output_error) = result
-            .err()
-            .map(|e| format!("Couldn't write {}: {e}", layout.display(&layout.dir)));
+    fn save(&self, settings: &Settings) -> Result<(), String> {
+        let Some(path) = &self.save_path else {
+            // Saving is only off when there is a warning saying why.
+            return Err(self.settings_warning.clone().unwrap_or_default());
+        };
+        settings
+            .save(path)
+            .map_err(|e| format!("Couldn't save settings: {e}"))
     }
 
-    /// The UI shows one error; a failed save matters more than a failed
-    /// write of the generated files, which follow the in-memory settings.
-    fn view_of(&self, settings: &Settings, inventory: Inventory) -> AppView {
-        let error = lock(&self.save_error)
-            .clone()
-            .or_else(|| lock(&self.output_error).clone());
-        view::build(settings, inventory, self.layout.as_ref(), error)
+    /// Write the ssh files and return the view, with any error writing them.
+    fn write_files(&self, state: &State) -> AppView {
+        let output_error = self.generate(&state.settings);
+        self.view_of(state, output_error)
+    }
+
+    /// Write `~/.ssh/raptor-ssh/` from `settings`. Unchanged files are left
+    /// alone, so this is cheap to call after every change.
+    fn generate(&self, settings: &Settings) -> Option<String> {
+        // Without a save path the settings may be defaults standing in for
+        // an unreadable file.
+        let (Some(_), Some(layout)) = (&self.save_path, &self.layout) else {
+            return None;
+        };
+        output::write(&output::render(settings, layout), layout)
+            .err()
+            .map(|e| format!("Couldn't write {}: {e}", layout.display(&layout.dir)))
+    }
+
+    fn view_of(&self, state: &State, error: Option<String>) -> AppView {
+        view::build(
+            &state.settings,
+            state.inventory(),
+            self.layout.as_ref(),
+            error,
+        )
+    }
+}
+
+impl State {
+    fn inventory(&self) -> Inventory {
+        let targets = inventory::current_targets(&self.settings);
+        inventory::view(&self.settings, &targets, self.fetched.as_ref())
     }
 
     /// A key to configure: the saved copy if configured, else the live one
     /// (with the socket it's on).
     fn find_key(&self, fingerprint: &str) -> Option<(SshKey, Option<PathBuf>)> {
-        if let Some(key) = self
-            .settings
-            .read(|s| s.key(fingerprint).map(|c| c.key.clone()))
-        {
-            return Some((key, None));
+        if let Some(configured) = self.settings.key(fingerprint) {
+            return Some((configured.key.clone(), None));
         }
-        lock(&self.live)
-            .view
-            .iter()
-            .flat_map(|view| &view.keys)
-            .map(|card| &card.view)
+        self.inventory()
+            .keys
+            .into_iter()
             .find(|k| k.key.fingerprint == fingerprint)
-            .map(|k| (k.key.clone(), k.sockets.first().map(|s| s.path.clone())))
+            .map(|k| (k.key, k.sockets.first().map(|s| s.path.clone())))
     }
 }
 
@@ -324,17 +248,30 @@ mod tests {
         let settings_path = home.join("settings.json");
         fs::create_dir(&settings_path).unwrap();
 
-        let app = App::open(
-            Some(settings_path.clone()),
-            Some(layout.clone()),
-            Box::new(|_| {}),
-        );
+        let app = App::open(Some(settings_path.clone()), Some(layout.clone()));
         assert!(app.settings_warning().is_some());
         assert!(app.set_prefs(Prefs::default()).is_err());
         assert!(settings_path.is_dir());
         assert_eq!(
             fs::read_to_string(layout.config_path()).unwrap(),
             "Host from-before\n"
+        );
+    }
+
+    #[test]
+    fn failed_save_leaves_the_settings_unchanged() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().to_path_buf();
+        let settings_path = home.join("settings.json");
+        let app = App::open(Some(settings_path.clone()), Some(Layout::new(home)));
+
+        // A directory where the file should be makes the save fail.
+        fs::create_dir(&settings_path).unwrap();
+        assert!(app.add_socket("Mine", "/tmp/mine.sock").is_err());
+        let paths: Vec<_> = app.view().sockets.into_iter().map(|s| s.path).collect();
+        assert!(
+            !paths.contains(&PathBuf::from("/tmp/mine.sock")),
+            "{paths:?}"
         );
     }
 
@@ -353,13 +290,8 @@ mod tests {
         )
         .unwrap();
 
-        let app = App::open(
-            Some(settings_path),
-            Some(Layout::new(home.clone())),
-            Box::new(|_| {}),
-        );
-        app.show_unchecked();
-        let json = serde_json::to_value(app.view().unwrap()).unwrap();
+        let app = App::open(Some(settings_path), Some(Layout::new(home.clone())));
+        let json = serde_json::to_value(app.view()).unwrap();
 
         let key = &json["keys"][0];
         assert_eq!(key["key"]["fingerprint"], "SHA256:a");

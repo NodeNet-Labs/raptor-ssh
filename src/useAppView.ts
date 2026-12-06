@@ -1,20 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, errorMessage, onRefreshStarted, onView, type AppView } from "./api";
+import { api, errorMessage, type AppView } from "./api";
 
 /** One full turn of the refresh ring (see .btn--refresh in styles.css). */
 const MIN_REFRESH_INDICATOR_MS = 1000;
 
-/** The older of two views never replaces the newer one at startup. */
-function newer(current: AppView | null, incoming: AppView | null): AppView | null {
-  if (!incoming) return current;
-  if (current && (current.refreshed_at ?? -1) > (incoming.refreshed_at ?? -1)) return current;
-  return incoming;
-}
-
 /**
- * `refreshing` follows the backend: on while any socket check runs (button,
- * launch and window focus if enabled, socket edits), held for at least one
- * ring turn so fast refreshes don't flicker. Back-to-back refreshes keep it on continuously.
+ * `refreshing` is on while a refresh runs, held for at least one ring turn so
+ * fast refreshes don't flicker. Back-to-back refreshes keep it on continuously.
  */
 function useRefreshIndicator() {
   const [refreshing, setRefreshing] = useState(false);
@@ -48,47 +40,11 @@ export function useAppView() {
   const [error, setError] = useState<string | null>(null);
   const { refreshing, begin, end } = useRefreshIndicator();
 
-  useEffect(() => {
-    let cancelled = false;
-    const unlisteners: (() => void)[] = [];
-
-    (async () => {
-      // Subscribe first so the launch refresh can't slip between the calls.
-      const stops = await Promise.all([
-        onRefreshStarted(() => {
-          if (!cancelled) begin();
-        }),
-        onView((next) => {
-          if (cancelled) return;
-          setAppView(next);
-          end();
-        }),
-      ]);
-      if (cancelled) return stops.forEach((stop) => stop());
-      unlisteners.push(...stops);
-
-      const [initial, settingsWarning] = await Promise.all([
-        api.getView(),
-        api.getSettingsWarning(),
-      ]);
-      if (cancelled) return;
-      setAppView((current) => newer(current, initial));
-      setWarning(settingsWarning);
-    })().catch((e) => {
-      if (!cancelled) setError(errorMessage(e));
-    });
-
-    return () => {
-      cancelled = true;
-      unlisteners.forEach((stop) => stop());
-    };
-  }, [begin, end]);
-
   const inFlight = useRef(false);
   const refresh = useCallback(async () => {
     if (inFlight.current) return;
     inFlight.current = true;
-    begin(); // immediate feedback; the backend's events follow
+    begin();
     try {
       setAppView(await api.refresh());
       setError(null);
@@ -100,7 +56,29 @@ export function useAppView() {
     }
   }, [begin, end]);
 
-  /** Apply a view returned by a command (the event carries the same one). */
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [initial, settingsWarning] = await Promise.all([api.getView(), api.getSettingsWarning()]);
+      if (cancelled) return;
+      setWarning(settingsWarning);
+      if (initial.prefs.refresh_on_launch) {
+        // Stay in the loading state during the launch check, rather than
+        // showing "not checked yet"; fall back to the saved state if it fails.
+        await refresh();
+        if (!cancelled) setAppView((current) => current ?? initial);
+      } else {
+        setAppView(initial);
+      }
+    })().catch((e) => {
+      if (!cancelled) setError(errorMessage(e));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [refresh]);
+
+  /** Apply a view returned by a command. */
   const apply = useCallback((next: AppView) => setAppView(next), []);
 
   return {

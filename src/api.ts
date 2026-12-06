@@ -3,7 +3,6 @@
 // Field names are snake_case to match the JSON exactly.
 
 import { invoke } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 export interface SshKey {
   algorithm: string;
@@ -56,7 +55,6 @@ export interface Prefs {
   /** Don't offer to add the Include line after saving a key. */
   hide_include_prompt: boolean;
   refresh_on_launch: boolean;
-  refresh_on_focus: boolean;
 }
 
 export interface SocketView {
@@ -98,13 +96,9 @@ export interface AppView {
   output: OutputStatus;
 }
 
-export const VIEW_EVENT = "view-updated";
-/** A socket check began (any trigger); the next VIEW_EVENT ends it. */
-export const REFRESH_STARTED_EVENT = "refresh-started";
-
 export const api = {
-  /** null while the launch refresh is still running. */
-  getView: () => invoke<AppView | null>("get_view"),
+  /** The current state, without contacting any agent. */
+  getView: () => invoke<AppView>("get_view"),
   getSettingsWarning: () => invoke<string | null>("get_settings_warning"),
   refresh: () => invoke<AppView>("refresh"),
 
@@ -118,14 +112,6 @@ export const api = {
   setPrefs: (prefs: Prefs) => invoke<AppView>("set_prefs", { prefs }),
   addInclude: () => invoke<AddIncludeResponse>("add_include"),
 };
-
-export function onView(callback: (appView: AppView) => void): Promise<UnlistenFn> {
-  return listen<AppView>(VIEW_EVENT, (event) => callback(event.payload));
-}
-
-export function onRefreshStarted(callback: () => void): Promise<UnlistenFn> {
-  return listen(REFRESH_STARTED_EVENT, () => callback());
-}
 
 /** Commands reject with a plain string; anything else is unexpected. */
 export function errorMessage(error: unknown): string {
