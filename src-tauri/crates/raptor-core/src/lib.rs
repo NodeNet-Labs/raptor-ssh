@@ -6,7 +6,9 @@ mod files;
 mod inventory;
 mod output;
 mod settings;
+mod view;
 
-pub use app::{App, AppView};
+pub use app::App;
 pub use output::{IncludeOutcome, Layout};
 pub use settings::{KeyConfig, Prefs, Settings};
+pub use view::AppView;

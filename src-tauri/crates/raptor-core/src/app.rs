@@ -6,18 +6,15 @@
 //! [`App::refresh`], the socket edits and turning the `$SSH_AUTH_SOCK` check
 //! on or off contact an agent.
 
-mod view;
-
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use crate::files::expand_tilde;
-use crate::inventory::{self, Fetched, Inventory};
+use crate::inventory::{self, Fetched};
 use crate::output::{self, IncludeOutcome, Layout};
 use crate::settings::{self, KeyConfig, Prefs, Settings};
+use crate::view::{self, AppView};
 use raptor_agents::{AgentSocket, SshKey};
-
-pub use view::AppView;
 
 pub struct App {
     state: Mutex<State>,
@@ -200,7 +197,8 @@ impl App {
     fn view_of(&self, state: &State, error: Option<String>) -> AppView {
         view::build(
             &state.settings,
-            state.inventory(),
+            &inventory::current_targets(&state.settings),
+            state.fetched.as_ref(),
             self.layout.as_ref(),
             error,
         )
@@ -208,22 +206,16 @@ impl App {
 }
 
 impl State {
-    fn inventory(&self) -> Inventory {
-        let targets = inventory::current_targets(&self.settings);
-        inventory::view(&self.settings, &targets, self.fetched.as_ref())
-    }
-
     /// A key to configure: the saved copy if configured, else the live one
     /// (with the socket it's on).
     fn find_key(&self, fingerprint: &str) -> Option<(SshKey, Option<PathBuf>)> {
         if let Some(configured) = self.settings.key(fingerprint) {
             return Some((configured.key.clone(), None));
         }
-        self.inventory()
-            .keys
+        inventory::live_keys(self.fetched.as_ref()?)
             .into_iter()
-            .find(|k| k.key.fingerprint == fingerprint)
-            .map(|k| (k.key, k.sockets.first().map(|s| s.path.clone())))
+            .find(|(key, _)| key.fingerprint == fingerprint)
+            .map(|(key, sockets)| (key, sockets.first().map(|s| s.path.clone())))
     }
 }
 
