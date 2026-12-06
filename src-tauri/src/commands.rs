@@ -21,6 +21,7 @@ use crate::agent::SshKey;
 use crate::inventory::{self, Fetched, Snapshot};
 use crate::output::{self, IncludeOutcome, Layout, OutputStatus};
 use crate::settings::{AgentSocket, KeyConfig, LoadStatus, Settings};
+use crate::sockets::expand_tilde;
 
 pub const SNAPSHOT_EVENT: &str = "snapshot-updated";
 /// Sent when a socket check begins (not for re-merges); the next
@@ -504,34 +505,7 @@ where
     .map_err(|e| e.to_string())?
 }
 
-fn expand_tilde(path: &str) -> PathBuf {
-    let path = path.trim();
-    let home = dirs::home_dir();
-    match (path, home) {
-        ("~", Some(home)) => home,
-        (p, Some(home)) if p.starts_with("~/") => home.join(&p[2..]),
-        (p, _) => PathBuf::from(p),
-    }
-}
-
 /// Lock, ignoring poisoning: a panic elsewhere shouldn't brick the app.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|p| p.into_inner())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn tilde_expansion() {
-        let home = dirs::home_dir().unwrap();
-        assert_eq!(expand_tilde("~"), home);
-        assert_eq!(
-            expand_tilde(" ~/.ssh/agent.sock "),
-            home.join(".ssh/agent.sock")
-        );
-        assert_eq!(expand_tilde("/abs/~/x"), PathBuf::from("/abs/~/x"));
-        assert_eq!(expand_tilde("~other/x"), PathBuf::from("~other/x"));
-    }
 }
