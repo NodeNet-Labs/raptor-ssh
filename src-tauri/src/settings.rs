@@ -8,6 +8,7 @@
 //! them live in [`crate::sockets`] and [`crate::keys`].
 
 mod file;
+mod keys;
 mod sockets;
 mod store;
 
@@ -20,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use crate::agent::SshKey;
 
 pub use file::LoadStatus;
+pub use keys::RESERVED_OPTIONS;
 pub use sockets::expand_tilde;
 pub use store::SettingsStore;
 
