@@ -8,9 +8,8 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::app::{App, AppEvent};
 use crate::inventory::Snapshot;
-use crate::output::{self, IncludeOutcome, Layout};
-use crate::settings::{AgentSocket, KeyConfig, Settings};
-use crate::sockets::expand_tilde;
+use crate::output::{IncludeOutcome, Layout};
+use crate::settings::{KeyConfig, Settings};
 
 pub const SNAPSHOT_EVENT: &str = "snapshot-updated";
 /// Sent when a socket check begins (not for re-merges); the next
@@ -79,18 +78,11 @@ pub async fn refresh(app: AppHandle) -> Result<Snapshot, String> {
     blocking(app, |state| Ok(state.refresh())).await
 }
 
-/// `path` may start with `~/`.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn add_socket(app: AppHandle, name: String, path: String) -> Result<Snapshot, String> {
-    blocking(app, move |state| {
-        let socket = AgentSocket::new(name.trim(), expand_tilde(&path));
-        state.update_settings(|s| s.add_socket(socket))?;
-        Ok(state.refresh())
-    })
-    .await
+    blocking(app, move |state| state.add_socket(&name, &path)).await
 }
 
-/// Rename and/or move the socket currently at `path`. `new_path` may start with `~/`.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn update_socket(
     app: AppHandle,
@@ -99,9 +91,7 @@ pub async fn update_socket(
     new_path: String,
 ) -> Result<Snapshot, String> {
     blocking(app, move |state| {
-        let socket = AgentSocket::new(name.trim(), expand_tilde(&new_path));
-        state.update_settings(|s| s.update_socket(&path, socket))?;
-        Ok(state.refresh())
+        state.update_socket(&path, &name, &new_path)
     })
     .await
 }
@@ -112,86 +102,46 @@ pub async fn set_socket_enabled(
     path: PathBuf,
     enabled: bool,
 ) -> Result<Snapshot, String> {
-    blocking(app, move |state| {
-        state.update_settings(|s| s.set_socket_enabled(&path, enabled))?;
-        Ok(state.refresh())
-    })
-    .await
+    blocking(app, move |state| state.set_socket_enabled(&path, enabled)).await
 }
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn remove_socket(app: AppHandle, path: PathBuf) -> Result<Snapshot, String> {
-    blocking(app, move |state| {
-        state.update_settings(|s| s.remove_socket(&path).map(drop))?;
-        Ok(state.refresh())
-    })
-    .await
+    blocking(app, move |state| state.remove_socket(&path)).await
 }
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn set_include_env_socket(app: AppHandle, include: bool) -> Result<Snapshot, String> {
-    blocking(app, move |state| {
-        state.update_settings(|s| {
-            s.include_env_socket = include;
-            Ok(())
-        })?;
-        Ok(state.refresh())
-    })
-    .await
+    blocking(app, move |state| state.set_include_env_socket(include)).await
 }
 
-/// Create or update a key's settings. An unconfigured key must currently be
-/// online (it only exists in the live snapshot).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn configure_key(
     app: AppHandle,
     fingerprint: String,
     config: KeyConfig,
 ) -> Result<Snapshot, String> {
-    blocking(app, move |state| {
-        let (key, last_socket) = state
-            .find_key(&fingerprint)
-            .ok_or("This key isn't available anymore. Is its password manager still running?")?;
-        state.update_settings(|s| s.configure_key(key, last_socket, config))?;
-        Ok(state.remerge())
-    })
-    .await
+    blocking(app, move |state| state.configure_key(&fingerprint, config)).await
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn unconfigure_key(app: AppHandle, fingerprint: String) -> Result<Snapshot, String> {
+    blocking(app, move |state| state.unconfigure_key(&fingerprint)).await
 }
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn set_hide_include_prompt(app: AppHandle, hide: bool) -> Result<Snapshot, String> {
-    blocking(app, move |state| {
-        state.update_settings(|s| {
-            s.hide_include_prompt = hide;
-            Ok(())
-        })?;
-        Ok(state.remerge())
-    })
-    .await
+    blocking(app, move |state| state.set_hide_include_prompt(hide)).await
 }
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn set_refresh_on_launch(app: AppHandle, enabled: bool) -> Result<Snapshot, String> {
-    blocking(app, move |state| {
-        state.update_settings(|s| {
-            s.refresh_on_launch = enabled;
-            Ok(())
-        })?;
-        Ok(state.remerge())
-    })
-    .await
+    blocking(app, move |state| state.set_refresh_on_launch(enabled)).await
 }
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn set_refresh_on_focus(app: AppHandle, enabled: bool) -> Result<Snapshot, String> {
-    blocking(app, move |state| {
-        state.update_settings(|s| {
-            s.refresh_on_focus = enabled;
-            Ok(())
-        })?;
-        Ok(state.remerge())
-    })
-    .await
+    blocking(app, move |state| state.set_refresh_on_focus(enabled)).await
 }
 
 #[derive(Serialize)]
@@ -200,31 +150,11 @@ pub struct AddIncludeResponse {
     snapshot: Snapshot,
 }
 
-/// Add the Include line to the top of `~/.ssh/config`, after backing it up.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn add_include(app: AppHandle) -> Result<AddIncludeResponse, String> {
     blocking(app, |state| {
-        let layout = state.layout().ok_or("Couldn't find your home folder.")?;
-        let outcome = output::add_include(layout).map_err(|e| {
-            format!(
-                "Couldn't update {}: {e}",
-                layout.display(&layout.main_config())
-            )
-        })?;
-        Ok(AddIncludeResponse {
-            outcome,
-            snapshot: state.remerge(),
-        })
-    })
-    .await
-}
-
-/// Forget a key's settings. If its agent is offline, it disappears.
-#[tauri::command(rename_all = "snake_case")]
-pub async fn unconfigure_key(app: AppHandle, fingerprint: String) -> Result<Snapshot, String> {
-    blocking(app, move |state| {
-        state.update_settings(|s| s.unconfigure_key(&fingerprint).map(drop))?;
-        Ok(state.remerge())
+        let (outcome, snapshot) = state.add_include()?;
+        Ok(AddIncludeResponse { outcome, snapshot })
     })
     .await
 }

@@ -9,15 +9,16 @@
 //! and contacts no agent until something asks for a refresh.
 
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::{Duration, Instant};
 
 use crate::agent::SshKey;
 use crate::inventory::{self, Fetched, Snapshot};
-use crate::output::{self, Layout, OutputStatus};
-use crate::settings::{Settings, SettingsStore};
+use crate::output::{self, IncludeOutcome, Layout, OutputStatus};
+use crate::settings::{AgentSocket, KeyConfig, Settings, SettingsStore};
+use crate::sockets::expand_tilde;
 
 /// Focus refreshes are skipped if the last refresh finished this recently.
 const FOCUS_DEBOUNCE: Duration = Duration::from_secs(2);
@@ -92,10 +93,6 @@ impl App {
         self.settings.warning()
     }
 
-    pub fn layout(&self) -> Option<&Layout> {
-        self.layout.as_ref()
-    }
-
     pub fn refresh_on_launch(&self) -> bool {
         self.settings.read(|s| s.refresh_on_launch)
     }
@@ -129,7 +126,7 @@ impl App {
     /// Re-merge the last socket results without touching the sockets; used
     /// after key and app settings change, so the UI updates instantly. If
     /// the agents haven't been checked yet, they still aren't.
-    pub fn remerge(&self) -> Snapshot {
+    fn remerge(&self) -> Snapshot {
         let _guard = lock(&self.refresh_lock);
         let fetched = lock(&self.live).fetched.clone();
         match fetched {
@@ -144,6 +141,106 @@ impl App {
         let _guard = lock(&self.refresh_lock);
         self.apply_unchecked();
     }
+
+    // ---- edits ----
+    //
+    // Each saves the settings, regenerates the ssh files and returns the new
+    // snapshot. Socket changes check the agents again; the rest re-merge.
+
+    /// `path` may start with `~/`.
+    pub fn add_socket(&self, name: &str, path: &str) -> Result<Snapshot, String> {
+        let socket = AgentSocket::new(name.trim(), expand_tilde(path));
+        self.update_settings(|s| s.add_socket(socket))?;
+        Ok(self.refresh())
+    }
+
+    /// Rename and/or move the socket currently at `path`. `new_path` may
+    /// start with `~/`.
+    pub fn update_socket(
+        &self,
+        path: &Path,
+        name: &str,
+        new_path: &str,
+    ) -> Result<Snapshot, String> {
+        let socket = AgentSocket::new(name.trim(), expand_tilde(new_path));
+        self.update_settings(|s| s.update_socket(path, socket))?;
+        Ok(self.refresh())
+    }
+
+    pub fn set_socket_enabled(&self, path: &Path, enabled: bool) -> Result<Snapshot, String> {
+        self.update_settings(|s| s.set_socket_enabled(path, enabled))?;
+        Ok(self.refresh())
+    }
+
+    pub fn remove_socket(&self, path: &Path) -> Result<Snapshot, String> {
+        self.update_settings(|s| s.remove_socket(path).map(drop))?;
+        Ok(self.refresh())
+    }
+
+    pub fn set_include_env_socket(&self, include: bool) -> Result<Snapshot, String> {
+        self.update_settings(|s| {
+            s.include_env_socket = include;
+            Ok(())
+        })?;
+        Ok(self.refresh())
+    }
+
+    /// Create or update a key's settings. An unconfigured key must currently
+    /// be online (it only exists in the live snapshot).
+    pub fn configure_key(&self, fingerprint: &str, config: KeyConfig) -> Result<Snapshot, String> {
+        let (key, last_socket) = self
+            .find_key(fingerprint)
+            .ok_or("This key isn't available anymore. Is its password manager still running?")?;
+        self.update_settings(|s| s.configure_key(key, last_socket, config))?;
+        Ok(self.remerge())
+    }
+
+    /// Forget a key's settings. If its agent is offline, it disappears.
+    pub fn unconfigure_key(&self, fingerprint: &str) -> Result<Snapshot, String> {
+        self.update_settings(|s| s.unconfigure_key(fingerprint).map(drop))?;
+        Ok(self.remerge())
+    }
+
+    pub fn set_hide_include_prompt(&self, hide: bool) -> Result<Snapshot, String> {
+        self.update_settings(|s| {
+            s.hide_include_prompt = hide;
+            Ok(())
+        })?;
+        Ok(self.remerge())
+    }
+
+    pub fn set_refresh_on_launch(&self, enabled: bool) -> Result<Snapshot, String> {
+        self.update_settings(|s| {
+            s.refresh_on_launch = enabled;
+            Ok(())
+        })?;
+        Ok(self.remerge())
+    }
+
+    pub fn set_refresh_on_focus(&self, enabled: bool) -> Result<Snapshot, String> {
+        self.update_settings(|s| {
+            s.refresh_on_focus = enabled;
+            Ok(())
+        })?;
+        Ok(self.remerge())
+    }
+
+    /// Add the Include line to the top of `~/.ssh/config`, after backing it up.
+    pub fn add_include(&self) -> Result<(IncludeOutcome, Snapshot), String> {
+        let layout = self
+            .layout
+            .as_ref()
+            .ok_or("Couldn't find your home folder.")?;
+        let outcome = output::add_include(layout).map_err(|e| {
+            format!(
+                "Couldn't update {}: {e}",
+                layout.display(&layout.main_config())
+            )
+        })?;
+        Ok((outcome, self.remerge()))
+    }
+
+    // ---- internals ----
 
     /// Caller must hold `refresh_lock`.
     fn apply_unchecked(&self) -> Snapshot {
@@ -192,7 +289,7 @@ impl App {
 
     /// Apply `f` to a copy of the settings and save it (see
     /// [`SettingsStore::update`]), then regenerate the ssh files.
-    pub fn update_settings(
+    fn update_settings(
         &self,
         f: impl FnOnce(&mut Settings) -> io::Result<()>,
     ) -> Result<(), String> {
@@ -244,7 +341,7 @@ impl App {
 
     /// A key to configure: the saved copy if configured, else the live one
     /// (with the socket it's on).
-    pub fn find_key(&self, fingerprint: &str) -> Option<(SshKey, Option<PathBuf>)> {
+    fn find_key(&self, fingerprint: &str) -> Option<(SshKey, Option<PathBuf>)> {
         if let Some(key) = self
             .settings
             .read(|s| s.key(fingerprint).map(|c| c.key.clone()))
