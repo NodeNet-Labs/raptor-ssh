@@ -1,32 +1,32 @@
-import { useCallback, useState } from "react";
-import { errorMessage, type AppView } from "./api";
+import { useState } from "react";
+import { errorMessage, type State } from "./api";
 
 /**
- * Runs a backend command that returns a view, tracking busy state and
- * the error message to show. `run` resolves to the new view, or null
- * if it failed.
+ * Runs a backend command, tracking busy state and the error message to
+ * show. `run` resolves to the new state, or null if the action failed.
  */
-export function useAction(apply: (appView: AppView) => void) {
+export function useAction(apply: (state: State) => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const run = useCallback(
-    async (action: () => Promise<AppView>): Promise<AppView | null> => {
-      setBusy(true);
-      setError(null);
-      try {
-        const appView = await action();
-        apply(appView);
-        return appView;
-      } catch (e) {
-        setError(errorMessage(e));
+  async function run(action: () => Promise<State>): Promise<State | null> {
+    setBusy(true);
+    setError(null);
+    try {
+      const state = await action();
+      apply(state);
+      if (state.last_error) {
+        setError(state.last_error);
         return null;
-      } finally {
-        setBusy(false);
       }
-    },
-    [apply],
-  );
+      return state;
+    } catch (e) {
+      setError(errorMessage(e));
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return { busy, error, setError, run };
 }

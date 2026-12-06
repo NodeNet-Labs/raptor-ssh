@@ -6,7 +6,7 @@ authors = ["you"]
 edition = "2024"
 
 [workspace]
-members = ["crates/raptor", "crates/raptor-agents", "crates/raptor-core"]
+members = ["crates/raptor"]
 
 [lib]
 # The `_lib` suffix may seem redundant but it is necessary
@@ -21,8 +21,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
-serde = { version = "1", features = ["derive"] }
-raptor-core = { version = "0.1.1", path = "crates/raptor-core" }
+raptor = { version = "0.1.1", path = "crates/raptor" }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

@@ -1,70 +1,72 @@
 import { useState } from "react";
-import type { KeyView, AppView, SocketView } from "./api";
-import { KeyCard, KeyCardSkeleton } from "./components/KeyCard";
+import type { Socket, State } from "./api";
+import { HostDialog } from "./components/HostDialog";
 import { IncludeDialog } from "./components/IncludeDialog";
+import { KeyCard, KeyCardSkeleton } from "./components/KeyCard";
 import { KeyDialog } from "./components/KeyDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
-import { formatTime, socketStatus } from "./format";
-import { useAppView } from "./useAppView";
+import { keyEntries, socketStatus } from "./format";
+import { useAppState } from "./useAppState";
+
+/** At most one dialog is open. Keys are found by fingerprint in the latest
+ * state, so a dialog follows scans and saves while it's open. */
+type OpenDialog =
+  | { kind: "key"; fingerprint: string }
+  | { kind: "host"; fingerprint: string; alias: string | null }
+  | { kind: "settings" }
+  | { kind: "include" }
+  | null;
 
 export default function App() {
-  const { appView, apply, refreshing, refresh, warning, dismissWarning, error, dismissError } = useAppView();
-  /** The key whose dialog is open, as it was when opened. */
-  const [openKey, setOpenKey] = useState<KeyView | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [includeOpen, setIncludeOpen] = useState(false);
-  /** The output error the user dismissed; a different one shows again. */
-  const [dismissedOutputError, setDismissedOutputError] = useState<string | null>(null);
-  const outputError = appView?.output.error ?? null;
+  const { state, apply, scanning, scan, error, dismissError } = useAppState();
+  const [open, setOpen] = useState<OpenDialog>(null);
 
-  // After saving a key, offer the Include line until it's set up (or hidden).
-  const promptForInclude = (saved: AppView) => {
-    if (saved.output.included === false && !saved.prefs.hide_include_prompt) setIncludeOpen(true);
-  };
+  if (state?.settings_error) {
+    return (
+      <div className="app">
+        <header className="topbar" data-tauri-drag-region="deep">
+          <h1 className="topbar__title">Raptor SSH</h1>
+        </header>
+        <main className="content">
+          <div className="empty">
+            <h2>Your settings can't be read</h2>
+            <p className="muted">{state.settings_error}</p>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
-  const loaded = appView != null;
-  /** False when the launch check is off and nothing has refreshed yet. */
-  const checked = appView?.refreshed_at != null;
-  const keys = appView?.keys ?? [];
-  const configured = keys.filter((k) => k.config);
-  const unconfigured = keys.filter((k) => !k.config);
-  // A built-in location whose agent didn't answer is usually an app that isn't installed.
-  const activeSockets = (appView?.sockets ?? []).filter(
-    (s) => s.kind !== "builtin" || s.status.state === "online" || s.status.state === "error",
-  );
-  const anyOnline = activeSockets.some((s) => s.status.state === "online");
-  // Keep the open dialog in sync with refreshes; fall back to the copy taken
-  // when it opened if the key has dropped out (agent went offline).
-  const liveOpenKey = openKey && keys.find((k) => k.key.fingerprint === openKey.key.fingerprint);
+  const entries = state ? keyEntries(state) : [];
+  const saved = entries.filter((entry) => entry.hosts !== null);
+  const unsaved = entries.filter((entry) => entry.hosts === null);
+  const openEntry = open && "fingerprint" in open ? entries.find((e) => e.fingerprint === open.fingerprint) : undefined;
+
+  // After a host is saved, offer the Include line until it's set up.
+  const hostSaved = (next: State, fingerprint: string) =>
+    setOpen(next.include_installed ? { kind: "key", fingerprint } : { kind: "include" });
 
   return (
     <div className="app">
       {/* Doubles as the window title bar: drag anywhere except the buttons. */}
       <header className="topbar" data-tauri-drag-region="deep">
         <h1 className="topbar__title">Raptor SSH</h1>
-        {appView?.refreshed_at != null ? (
-          <span className="topbar__updated">Updated {formatTime(appView.refreshed_at)}</span>
-        ) : (
-          loaded && <span className="topbar__updated">Not checked yet</span>
-        )}
         <ul className="agents" aria-label="Agents">
-          {activeSockets.map((s) => (
-            <AgentChip key={s.path} socket={s} />
-          ))}
+          {state?.sockets.map((socket) => <AgentChip key={socket.path} socket={socket} />)}
         </ul>
         <div className="topbar__actions">
           <button
             type="button"
-            className={`btn btn--refresh${refreshing ? " is-refreshing" : ""}`}
-            onClick={refresh}
-            aria-busy={refreshing}
+            className={`btn btn--refresh${scanning ? " is-refreshing" : ""}`}
+            onClick={scan}
+            aria-busy={scanning}
           >
-            Refresh
+            Scan
           </button>
           <button
             type="button"
             className="btn btn--icon"
-            onClick={() => setSettingsOpen(true)}
+            onClick={() => setOpen({ kind: "settings" })}
             aria-label="Settings"
             title="Settings"
           >
@@ -73,14 +75,17 @@ export default function App() {
         </div>
       </header>
 
-      {warning && <Banner kind="warning" message={warning} onDismiss={dismissWarning} />}
-      {error && <Banner kind="error" message={error} onDismiss={dismissError} />}
-      {outputError && outputError !== dismissedOutputError && (
-        <Banner kind="error" message={outputError} onDismiss={() => setDismissedOutputError(outputError)} />
+      {error && (
+        <div className="banner banner--error" role="alert">
+          <span>{error}</span>
+          <button type="button" className="banner__close" onClick={dismissError} aria-label="Dismiss">
+            ×
+          </button>
+        </div>
       )}
 
       <main className="content">
-        {!loaded ? (
+        {!state ? (
           <section className="section">
             <h2 className="section__title">Keys</h2>
             <div className="grid">
@@ -89,42 +94,42 @@ export default function App() {
               <KeyCardSkeleton />
             </div>
           </section>
-        ) : keys.length === 0 ? (
-          <EmptyState
-            checked={checked}
-            anyOnline={anyOnline}
-            onRefresh={refresh}
-            onOpenSettings={() => setSettingsOpen(true)}
-          />
+        ) : entries.length === 0 ? (
+          <EmptyState anyAgent={state.sockets.length > 0} onOpenSettings={() => setOpen({ kind: "settings" })} />
         ) : (
           <>
             <section className="section">
               <h2 className="section__title">
-                Configured <span className="count">{configured.length}</span>
+                Saved <span className="count">{saved.length}</span>
               </h2>
-              {configured.length > 0 ? (
+              {saved.length > 0 ? (
                 <div className="grid">
-                  {configured.map((k) => (
-                    <KeyCard key={k.key.fingerprint} view={k} onOpen={() => setOpenKey(k)} />
+                  {saved.map((entry) => (
+                    <KeyCard
+                      key={entry.fingerprint}
+                      entry={entry}
+                      onOpen={() => setOpen({ kind: "key", fingerprint: entry.fingerprint })}
+                    />
                   ))}
                 </div>
               ) : (
-                <p className="muted">No keys configured yet. Pick one from the new keys below to set it up.</p>
+                <p className="muted">No keys saved yet. Pick one from the keys found below.</p>
               )}
             </section>
 
-            {unconfigured.length > 0 && (
+            {unsaved.length > 0 && (
               <section className="section">
                 <h2 className="section__title">
-                  New keys <span className="count">{unconfigured.length}</span>
+                  Found in your agents <span className="count">{unsaved.length}</span>
                 </h2>
-                <p className="section__hint muted">
-                  Found in your password managers but not configured. They only show while their agent is
-                  running.
-                </p>
+                <p className="section__hint muted">These only show while their agent is running.</p>
                 <div className="grid">
-                  {unconfigured.map((k) => (
-                    <KeyCard key={k.key.fingerprint} view={k} onOpen={() => setOpenKey(k)} />
+                  {unsaved.map((entry) => (
+                    <KeyCard
+                      key={entry.fingerprint}
+                      entry={entry}
+                      onOpen={() => setOpen({ kind: "key", fingerprint: entry.fingerprint })}
+                    />
                   ))}
                 </div>
               </section>
@@ -133,98 +138,69 @@ export default function App() {
         )}
       </main>
 
-      {openKey && (
+      {open?.kind === "key" && openEntry && (
         <KeyDialog
-          key={openKey.key.fingerprint}
-          view={liveOpenKey ?? openKey}
-          available={liveOpenKey != null}
+          key={openEntry.fingerprint}
+          entry={openEntry}
           apply={apply}
-          onSaved={promptForInclude}
-          onClose={() => setOpenKey(null)}
+          onEditHost={(alias) => setOpen({ kind: "host", fingerprint: openEntry.fingerprint, alias })}
+          onClose={() => setOpen(null)}
         />
       )}
-      {settingsOpen && appView && (
+      {open?.kind === "host" && openEntry && (
+        <HostDialog
+          entry={openEntry}
+          host={openEntry.hosts?.find((host) => host.alias === open.alias) ?? null}
+          apply={apply}
+          onSaved={(next) => hostSaved(next, openEntry.fingerprint)}
+          onClose={() => setOpen({ kind: "key", fingerprint: openEntry.fingerprint })}
+        />
+      )}
+      {open?.kind === "settings" && state && (
         <SettingsDialog
-          appView={appView}
+          state={state}
           apply={apply}
-          onOpenInclude={() => setIncludeOpen(true)}
-          onClose={() => setSettingsOpen(false)}
+          onOpenInclude={() => setOpen({ kind: "include" })}
+          onClose={() => setOpen(null)}
         />
       )}
-      {/* Rendered last so it stacks above Settings when opened from there. */}
-      {includeOpen && appView && (
-        <IncludeDialog output={appView.output} prefs={appView.prefs} apply={apply} onClose={() => setIncludeOpen(false)} />
+      {open?.kind === "include" && state && (
+        <IncludeDialog
+          includeLine={state.include_line}
+          installed={state.include_installed}
+          apply={apply}
+          onClose={() => setOpen(null)}
+        />
       )}
     </div>
   );
 }
 
-function AgentChip({ socket }: { socket: SocketView }) {
-  const { dot, label } = socketStatus(socket.status);
+function AgentChip({ socket }: { socket: Socket }) {
+  const { dot, label } = socketStatus(socket);
 
   return (
     <li className="chip" title={`${label}\n${socket.path}`}>
       <span className={`dot ${dot}`} aria-hidden="true" />
-      {socket.name}
+      {socket.label}
     </li>
   );
 }
 
-function Banner({
-  kind,
-  message,
-  onDismiss,
-}: {
-  kind: "warning" | "error";
-  message: string;
-  onDismiss: () => void;
-}) {
-  return (
-    <div className={`banner banner--${kind}`} role={kind === "error" ? "alert" : "status"}>
-      <span>{message}</span>
-      <button type="button" className="banner__close" onClick={onDismiss} aria-label="Dismiss">
-        ×
-      </button>
-    </div>
-  );
-}
-
-function EmptyState({
-  checked,
-  anyOnline,
-  onRefresh,
-  onOpenSettings,
-}: {
-  checked: boolean;
-  anyOnline: boolean;
-  onRefresh: () => void;
-  onOpenSettings: () => void;
-}) {
+function EmptyState({ anyAgent, onOpenSettings }: { anyAgent: boolean; onOpenSettings: () => void }) {
   return (
     <div className="empty">
-      {!checked ? (
-        <>
-          <h2>Agents not checked yet</h2>
-          <p className="muted">
-            Checking on launch is turned off in Settings. Refresh to look for keys in your password managers.
-          </p>
-          <div>
-            <button type="button" className="btn" onClick={onRefresh}>
-              Refresh
-            </button>
-          </div>
-        </>
-      ) : anyOnline ? (
+      {anyAgent ? (
         <>
           <h2>No keys found</h2>
-          <p className="muted">Your password manager agents are running but don't have any SSH keys.</p>
+          <p className="muted">Your agents are running but don't hold any SSH keys.</p>
         </>
       ) : (
         <>
-          <h2>No password manager agents found</h2>
+          <h2>No agents found</h2>
           <p className="muted">
-            Turn on the SSH agent in your password manager, then refresh. Agents in other locations can be
-            added in Settings.
+            Turn on the SSH agent in your password manager, then scan again. Agents in other places can be added in
+            Settings.
           </p>
           <div>
             <button type="button" className="btn" onClick={onOpenSettings}>

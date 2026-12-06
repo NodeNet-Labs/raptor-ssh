@@ -2,26 +2,27 @@ mod commands;
 
 use tauri::Manager;
 
+use raptor::app::App;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            let (raptor, warning) = commands::open_app()?;
-            app.manage(raptor);
-            app.manage(warning);
+            let paths = app.path();
+            let settings_path = paths.config_dir()?.join("raptor-ssh/settings.json");
+            let env = std::env::vars().collect();
+            app.manage(App::open(settings_path, paths.home_dir()?, env));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            commands::get_view,
-            commands::get_settings_warning,
-            commands::refresh,
-            commands::add_socket,
-            commands::remove_socket,
-            commands::configure_key,
-            commands::unconfigure_key,
-            commands::set_prefs,
-            commands::add_include,
+            commands::scan,
+            commands::save_key,
+            commands::remove_key,
+            commands::put_host,
+            commands::remove_host,
+            commands::set_extra_socket_paths,
+            commands::install_include,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -2640,33 +2640,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "raptor-agents"
-version = "0.1.1"
-dependencies = [
- "base64 0.23.1",
- "dirs",
- "serde",
- "sha2",
-]
-
-[[package]]
-name = "raptor-core"
-version = "0.1.1"
-dependencies = [
- "dirs",
- "raptor-agents",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "raptor-ssh"
 version = "0.1.1"
 dependencies = [
- "raptor-core",
- "serde",
+ "raptor",
  "tauri",
  "tauri-build",
  "tauri-plugin-opener",

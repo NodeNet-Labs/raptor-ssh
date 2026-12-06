@@ -1,119 +1,80 @@
-// Types mirror the Rust structs in src-tauri/crates: raptor-agents (key) and
-// raptor-core (settings, inventory, view).
-// Field names are snake_case to match the JSON exactly.
+// Types mirror the Rust structs in src-tauri/crates/raptor (settings, agent,
+// app). Field names are snake_case to match the JSON exactly.
 
 import { invoke } from "@tauri-apps/api/core";
 
-export interface SshKey {
-  algorithm: string;
-  /** Base64 key blob, as in a .pub file. */
-  public_key: string;
-  /** "SHA256:…" — the key's identity. */
+/** A key the user saved. */
+export type Key = {
+  /** "SHA256:…", the key's identity. */
   fingerprint: string;
-  comment: string | null;
-}
-
-/** Optional fields are omitted (not null) when unset. */
-export interface KeyConfig {
   name: string;
-  host: string;
-  hostname?: string;
-  port?: number;
-  user?: string;
-  options?: Record<string, string>;
-}
-
-export interface SocketRef {
-  name: string;
-  path: string;
-}
-
-export interface KeyView {
-  key: SshKey;
-  /** null for a live key that hasn't been configured. */
-  config: KeyConfig | null;
-  /** Online sockets holding the key; empty means offline. */
-  sockets: SocketRef[];
-  last_seen: SocketRef | null;
-  /** For configured keys: "~/.ssh/raptor-ssh/keys/<name>.pub". */
-  pub_path: string | null;
-}
-
-export type SocketStatus =
-  | { state: "online"; keys: number }
-  | { state: "offline" }
-  | { state: "error"; message: string }
-  | { state: "unchecked" };
-
-/** builtin: always checked. custom: added by the user. env: $SSH_AUTH_SOCK. */
-export type SocketKind = "builtin" | "custom" | "env";
-
-/** The app's own options; mirrors `Prefs` in raptor-core's settings. */
-export interface Prefs {
-  /** Also check $SSH_AUTH_SOCK. */
-  include_env_socket: boolean;
-  /** Don't offer to add the Include line after saving a key. */
-  hide_include_prompt: boolean;
-  refresh_on_launch: boolean;
-}
-
-export interface SocketView {
-  name: string;
-  path: string;
-  kind: SocketKind;
-  status: SocketStatus;
-}
-
-/** The generated files and whether ~/.ssh/config uses them. */
-export interface OutputStatus {
-  /** "~/.ssh/raptor-ssh/config" */
-  config_path: string;
-  /** "Include ~/.ssh/raptor-ssh/config" */
-  include_line: string;
-  /** null if ~/.ssh/config couldn't be read. */
-  included: boolean | null;
-  /** Last failure writing the generated files. */
-  error: string | null;
-}
-
-export type IncludeOutcome =
-  | { result: "already_included" }
-  /** backup is null when there was no ~/.ssh/config before. */
-  | { result: "added"; backup: string | null };
-
-export interface AddIncludeResponse {
-  outcome: IncludeOutcome;
-  view: AppView;
-}
-
-export interface AppView {
-  sockets: SocketView[];
-  /** Configured keys (by name), then unconfigured live keys. */
-  keys: KeyView[];
-  /** Unix seconds; null if the agents haven't been checked yet. */
-  refreshed_at: number | null;
-  prefs: Prefs;
-  output: OutputStatus;
-}
-
-export const api = {
-  /** The current state, without contacting any agent. */
-  getView: () => invoke<AppView>("get_view"),
-  getSettingsWarning: () => invoke<string | null>("get_settings_warning"),
-  refresh: () => invoke<AppView>("refresh"),
-
-  addSocket: (name: string, path: string) => invoke<AppView>("add_socket", { name, path }),
-  removeSocket: (path: string) => invoke<AppView>("remove_socket", { path }),
-
-  configureKey: (fingerprint: string, config: KeyConfig) =>
-    invoke<AppView>("configure_key", { fingerprint, config }),
-  unconfigureKey: (fingerprint: string) => invoke<AppView>("unconfigure_key", { fingerprint }),
-
-  setPrefs: (prefs: Prefs) => invoke<AppView>("set_prefs", { prefs }),
-  addInclude: () => invoke<AddIncludeResponse>("add_include"),
+  /** The .pub line: "<type> <base64> [comment]". */
+  public_key: string;
 };
 
-/** Commands reject with a plain string; anything else is unexpected. */
+export type Host = {
+  alias: string;
+  host_name: string;
+  user: string | null;
+  port: number | null;
+  key_fingerprint: string;
+  /** null: the agent in $SSH_AUTH_SOCK. */
+  socket_path: string | null;
+  /** Other ssh_config options, name → value. */
+  extra: Record<string, string>;
+};
+
+export type Settings = {
+  version: number;
+  output_dir: string;
+  extra_socket_paths: string[];
+  keys: Key[];
+  hosts: Host[];
+};
+
+/** A key an agent holds right now. */
+export type PublicKey = {
+  key_type: string;
+  base64: string;
+  comment: string;
+  fingerprint: string;
+};
+
+export type Socket = {
+  path: string;
+  label: string;
+  keys: PublicKey[];
+  /** Why the agent couldn't be asked; null when it answered. */
+  error: string | null;
+  /** $SSH_AUTH_SOCK: its path can change every login. */
+  per_session: boolean;
+};
+
+export type State = {
+  settings: Settings;
+  /** From the last scan. */
+  sockets: Socket[];
+  /** 'Include "~/.ssh/raptor-ssh/config"' */
+  include_line: string;
+  include_installed: boolean;
+  /** The settings file can't be used; every action is refused. */
+  settings_error: string | null;
+  /** Why the last action failed. */
+  last_error: string | null;
+};
+
+// Every command resolves to the new state; a failed action sets last_error.
+export const api = {
+  scan: () => invoke<State>("scan"),
+  saveKey: (fingerprint: string, name: string) => invoke<State>("save_key", { fingerprint, name }),
+  removeKey: (fingerprint: string) => invoke<State>("remove_key", { fingerprint }),
+  putHost: (replacing: string | null, host: Host) => invoke<State>("put_host", { replacing, host }),
+  removeHost: (alias: string) => invoke<State>("remove_host", { alias }),
+  setExtraSocketPaths: (paths: string[]) => invoke<State>("set_extra_socket_paths", { paths }),
+  installInclude: () => invoke<State>("install_include"),
+};
+
+/** Commands only reject if the backend failed unexpectedly. */
 export function errorMessage(error: unknown): string {
   if (typeof error === "string") return error;
   if (error instanceof Error) return error.message;
