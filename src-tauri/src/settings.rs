@@ -21,7 +21,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::agent::SshKey;
+use crate::agent::{AgentSocket, SshKey};
 
 pub use file::LoadStatus;
 pub use keys::RESERVED_OPTIONS;
@@ -46,13 +46,6 @@ pub struct Settings {
     pub refresh_on_focus: bool,
     pub sockets: Vec<SocketEntry>,
     pub keys: Vec<ConfiguredKey>,
-}
-
-/// A named SSH agent socket (usually a password manager).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct AgentSocket {
-    pub name: String,
-    pub path: PathBuf,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -90,15 +83,6 @@ pub struct KeyConfig {
     /// Any other ssh_config options, written one per line in key order.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub options: BTreeMap<String, String>,
-}
-
-impl AgentSocket {
-    pub fn new(name: impl Into<String>, path: impl Into<PathBuf>) -> Self {
-        Self {
-            name: name.into(),
-            path: path.into(),
-        }
-    }
 }
 
 impl Default for Settings {
