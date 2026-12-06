@@ -18,11 +18,7 @@ use raptor_agents::{AgentSocket, SshKey};
 
 pub struct App {
     state: Mutex<State>,
-    /// `None` when the settings can't be saved this session (see
-    /// [`Settings::open`]). The ssh files aren't written either then: the
-    /// settings in memory are defaults, and generating from them would
-    /// empty them.
-    save_path: Option<PathBuf>,
+    settings_path: PathBuf,
     /// Where the generated ssh files go; `None` if home is unknown.
     layout: Option<Layout>,
     /// A problem loading the settings file, to show once at startup.
@@ -37,17 +33,18 @@ struct State {
 }
 
 impl App {
-    pub fn open(settings_path: Option<PathBuf>, layout: Option<Layout>) -> Self {
-        let opened = Settings::open(settings_path);
-        Self {
+    /// Fails only if the settings file can't be read or moved aside.
+    pub fn open(settings_path: PathBuf, layout: Option<Layout>) -> Result<Self, String> {
+        let (settings, settings_warning) = Settings::open(&settings_path)?;
+        Ok(Self {
             state: Mutex::new(State {
-                settings: opened.settings,
+                settings,
                 fetched: None,
             }),
-            save_path: opened.save_path,
+            settings_path,
             layout,
-            settings_warning: opened.warning,
-        }
+            settings_warning,
+        })
     }
 
     /// The current state, without contacting any agent.
@@ -166,12 +163,8 @@ impl App {
     }
 
     fn save(&self, settings: &Settings) -> Result<(), String> {
-        let Some(path) = &self.save_path else {
-            // Saving is only off when there is a warning saying why.
-            return Err(self.settings_warning.clone().unwrap_or_default());
-        };
         settings
-            .save(path)
+            .save(&self.settings_path)
             .map_err(|e| format!("Couldn't save settings: {e}"))
     }
 
@@ -184,9 +177,7 @@ impl App {
     /// Write `~/.ssh/raptor-ssh/` from `settings`. Unchanged files are left
     /// alone, so this is cheap to call after every change.
     fn generate(&self, settings: &Settings) -> Option<String> {
-        // Without a save path the settings may be defaults standing in for
-        // an unreadable file.
-        let (Some(_), Some(layout)) = (&self.save_path, &self.layout) else {
+        let Some(layout) = &self.layout else {
             return None;
         };
         output::write(&output::render(settings, layout), layout)
@@ -230,24 +221,27 @@ mod tests {
     use std::fs;
 
     #[test]
-    fn unloadable_settings_leave_both_files_alone() {
+    fn unreadable_settings_are_moved_aside_and_saving_works() {
+        use std::os::unix::fs::PermissionsExt;
+
         let dir = tempfile::tempdir().unwrap();
         let home = dir.path().to_path_buf();
-        let layout = Layout::new(home.clone());
-        fs::create_dir_all(&layout.dir).unwrap();
-        fs::write(layout.config_path(), "Host from-before\n").unwrap();
-        // A directory can't be read as a file, but isn't missing either.
         let settings_path = home.join("settings.json");
-        fs::create_dir(&settings_path).unwrap();
+        fs::write(&settings_path, "{}").unwrap();
+        fs::set_permissions(&settings_path, fs::Permissions::from_mode(0o000)).unwrap();
 
-        let app = App::open(Some(settings_path.clone()), Some(layout.clone()));
+        let app = App::open(settings_path.clone(), Some(Layout::new(home))).unwrap();
         assert!(app.settings_warning().is_some());
-        assert!(app.set_prefs(Prefs::default()).is_err());
-        assert!(settings_path.is_dir());
-        assert_eq!(
-            fs::read_to_string(layout.config_path()).unwrap(),
-            "Host from-before\n"
-        );
+        assert!(app.set_prefs(Prefs::default()).is_ok());
+        assert!(fs::read_to_string(&settings_path).is_ok());
+        let backups = fs::read_dir(dir.path())
+            .unwrap()
+            .filter(|e| {
+                let name = e.as_ref().unwrap().file_name();
+                name.to_string_lossy().starts_with("settings.json.bak-")
+            })
+            .count();
+        assert_eq!(backups, 1);
     }
 
     #[test]
@@ -255,7 +249,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let home = dir.path().to_path_buf();
         let settings_path = home.join("settings.json");
-        let app = App::open(Some(settings_path.clone()), Some(Layout::new(home)));
+        let app = App::open(settings_path.clone(), Some(Layout::new(home))).unwrap();
 
         // A directory where the file should be makes the save fail.
         fs::create_dir(&settings_path).unwrap();
@@ -282,7 +276,7 @@ mod tests {
         )
         .unwrap();
 
-        let app = App::open(Some(settings_path), Some(Layout::new(home.clone())));
+        let app = App::open(settings_path, Some(Layout::new(home.clone()))).unwrap();
         let json = serde_json::to_value(app.view()).unwrap();
 
         let key = &json["keys"][0];

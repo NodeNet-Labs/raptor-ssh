@@ -8,67 +8,29 @@ use super::Settings;
 use crate::files::{unix_now, with_suffix, write_atomic};
 use raptor_agents::AgentSocket;
 
-/// The settings the app starts with.
-pub struct Opened {
-    pub settings: Settings,
-    /// Where to save them. `None` when they can't be saved this session:
-    /// there is no config dir, or the file couldn't be read and mustn't be
-    /// overwritten.
-    pub save_path: Option<PathBuf>,
-    /// A problem loading them, to show the user once.
-    pub warning: Option<String>,
-}
-
 impl Settings {
     /// `<config dir>/raptor-ssh/settings.json`; `None` if there is no config dir.
     pub fn default_path() -> Option<PathBuf> {
         dirs::config_dir().map(|dir| dir.join("raptor-ssh").join("settings.json"))
     }
 
-    /// Load the settings from `path`, usually [`Settings::default_path`].
-    /// Never fails: problems become the warning, and turn saving off if the
-    /// file mustn't be overwritten.
-    pub fn open(path: Option<PathBuf>) -> Opened {
-        let Some(path) = path else {
-            return Opened {
-                settings: Self::default(),
-                save_path: None,
-                warning: Some(
-                    "Couldn't find your config folder, so Raptor SSH can't save its settings \
-                     or change your ssh files."
-                        .into(),
-                ),
-            };
-        };
-        match Self::load(&path) {
-            Ok((settings, warning)) => Opened {
-                settings,
-                save_path: Some(path),
-                warning,
-            },
-            Err(e) => Opened {
-                settings: Self::default(),
-                warning: Some(format!(
-                    "Couldn't load settings from {}: {e}. Raptor SSH won't change it or your \
-                     ssh files.",
-                    path.display()
-                )),
-                save_path: None,
-            },
-        }
+    /// Load the settings from `path`, with a warning for the user if they had
+    /// to be reset. Fails only if the file can't be read and can't be moved
+    /// aside either.
+    pub fn open(path: &Path) -> Result<(Self, Option<String>), String> {
+        Self::load(path).map_err(|e| format!("Couldn't load settings from {}: {e}", path.display()))
     }
 
-    /// Load the settings, with a warning for the user if they had to be
-    /// reset. A missing file gives the defaults. A file that won't parse is
-    /// renamed to `settings.json.bak-<time>` so the defaults can be saved
-    /// in its place without losing it.
+    /// A missing file gives the defaults. A file that can't be read or won't
+    /// parse is renamed to `settings.json.bak-<time>` so the defaults can be
+    /// saved in its place without losing it.
     fn load(path: &Path) -> io::Result<(Self, Option<String>)> {
-        let bytes = match fs::read(path) {
-            Ok(bytes) => bytes,
+        let parsed = match fs::read(path) {
+            Ok(bytes) => serde_json::from_slice::<Self>(&bytes).map_err(|e| e.to_string()),
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok((Self::default(), None)),
-            Err(e) => return Err(e),
+            Err(e) => Err(e.to_string()),
         };
-        match serde_json::from_slice::<Self>(&bytes) {
+        match parsed {
             Ok(mut settings) => {
                 // Older versions saved the built-in locations they had found.
                 settings
@@ -210,5 +172,20 @@ mod tests {
             );
             assert_eq!(fs::read_to_string(backup.path()).unwrap(), contents);
         }
+    }
+
+    #[test]
+    fn unreadable_file_that_cannot_be_moved_is_an_error() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        fs::write(&path, "{}").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o000)).unwrap();
+        fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o500)).unwrap();
+
+        let opened = Settings::open(&path);
+        fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(opened.is_err());
     }
 }

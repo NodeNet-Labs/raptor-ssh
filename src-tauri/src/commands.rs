@@ -8,8 +8,11 @@ use tauri::{AppHandle, Manager, State};
 use raptor_core::{App, AppView, IncludeOutcome, KeyConfig, Layout, Prefs, Settings};
 
 /// The app, with its settings and ssh files in their real locations.
-pub fn open_app() -> App {
-    App::open(Settings::default_path(), Layout::from_home_dir().ok())
+pub fn open_app() -> Result<App, String> {
+    let settings_path = Settings::default_path().ok_or(
+        "Couldn't find your config folder, so Raptor SSH has nowhere to keep its settings.",
+    )?;
+    App::open(settings_path, Layout::from_home_dir().ok())
 }
 
 // Argument names are snake_case on the JS side too, matching the JSON shapes.
