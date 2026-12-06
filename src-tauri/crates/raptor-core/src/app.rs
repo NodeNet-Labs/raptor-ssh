@@ -10,7 +10,6 @@
 
 mod view;
 
-use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::{Duration, Instant};
@@ -63,11 +62,7 @@ struct Live {
 }
 
 impl App {
-    pub fn open(
-        settings_path: io::Result<PathBuf>,
-        layout: Option<Layout>,
-        emit: EventSink,
-    ) -> Self {
+    pub fn open(settings_path: Option<PathBuf>, layout: Option<Layout>, emit: EventSink) -> Self {
         let settings = SettingsStore::open(settings_path);
         let app = Self {
             settings,
@@ -286,9 +281,7 @@ impl App {
     /// Write `~/.ssh/raptor-ssh/` from `settings`, recording any error for
     /// the UI. Callers hold the settings lock, so writes never interleave.
     fn generate(&self, settings: &Settings) {
-        // Read-only settings may be defaults standing in for a file that
-        // couldn't be read; generating from them would empty the ssh files.
-        if self.settings.is_read_only() {
+        if !self.settings.can_save() {
             return;
         }
         let Some(layout) = &self.layout else { return };
@@ -337,33 +330,28 @@ mod tests {
     use std::fs;
 
     #[test]
-    fn unreadable_settings_leave_both_files_alone() {
+    fn unloadable_settings_leave_both_files_alone() {
         let dir = tempfile::tempdir().unwrap();
         let home = dir.path().to_path_buf();
         let layout = Layout::new(home.clone());
         fs::create_dir_all(&layout.dir).unwrap();
         fs::write(layout.config_path(), "Host from-before\n").unwrap();
-        fs::create_dir_all(layout.keys_dir()).unwrap();
-        fs::write(layout.pub_path("work"), "ssh-ed25519 AAAA\n").unwrap();
+        // A directory can't be read as a file, but isn't missing either.
         let settings_path = home.join("settings.json");
-        fs::write(&settings_path, "{ not json").unwrap();
+        fs::create_dir(&settings_path).unwrap();
 
         let app = App::open(
-            Ok(settings_path.clone()),
+            Some(settings_path.clone()),
             Some(layout.clone()),
             Box::new(|_| {}),
         );
-        let prefs = Prefs {
-            hide_include_prompt: true,
-            ..Prefs::default()
-        };
-        assert!(app.set_prefs(prefs).is_err());
-        assert_eq!(fs::read_to_string(&settings_path).unwrap(), "{ not json");
+        assert!(app.settings_warning().is_some());
+        assert!(app.set_prefs(Prefs::default()).is_err());
+        assert!(settings_path.is_dir());
         assert_eq!(
             fs::read_to_string(layout.config_path()).unwrap(),
             "Host from-before\n"
         );
-        assert!(layout.pub_path("work").exists());
     }
 
     #[test]
@@ -382,7 +370,7 @@ mod tests {
         .unwrap();
 
         let app = App::open(
-            Ok(settings_path),
+            Some(settings_path),
             Some(Layout::new(home.clone())),
             Box::new(|_| {}),
         );

@@ -22,16 +22,12 @@ use serde::{Deserialize, Serialize};
 
 use raptor_agents::{AgentSocket, SshKey};
 
-use file::LoadStatus;
 pub use store::SettingsStore;
 
-pub const CURRENT_VERSION: u32 = 1;
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    pub version: u32,
-    /// Stored as top-level fields of the file, next to `version`.
+    /// Stored as top-level fields of the file.
     #[serde(flatten)]
     pub prefs: Prefs,
     pub sockets: Vec<SocketEntry>,
@@ -89,17 +85,6 @@ pub struct KeyConfig {
     /// Any other ssh_config options, written one per line in key order.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub options: BTreeMap<String, String>,
-}
-
-impl Default for Settings {
-    fn default() -> Self {
-        Self {
-            version: CURRENT_VERSION,
-            prefs: Prefs::default(),
-            sockets: Vec::new(),
-            keys: Vec::new(),
-        }
-    }
 }
 
 impl Default for Prefs {

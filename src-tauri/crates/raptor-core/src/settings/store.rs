@@ -5,17 +5,15 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
-use super::{Error, LoadStatus, Settings};
+use super::{Error, Settings};
 
 pub struct SettingsStore {
-    path: PathBuf,
+    /// `None` when the settings can't be saved this session: there is no
+    /// config dir, or the file couldn't be read and mustn't be overwritten.
+    path: Option<PathBuf>,
     settings: Mutex<Settings>,
     /// Shown to the user, e.g. "the settings file couldn't be read".
     warning: Option<String>,
-    /// Set when the settings file can't safely be written (unknown location,
-    /// unreadable, or written by a newer version). Edits are refused instead
-    /// of overwriting it.
-    read_only: bool,
     /// The last save failed, so the file is behind the in-memory settings.
     /// Only touched while the settings lock is held.
     unsaved: AtomicBool,
@@ -34,53 +32,34 @@ pub struct Synced<'a> {
 impl SettingsStore {
     /// Load the settings from `path`, usually [`Settings::default_path`].
     /// Never fails: problems become the [`warning`](Self::warning), and
-    /// leave the store read-only if the file mustn't be overwritten.
-    pub fn open(path: io::Result<PathBuf>) -> Self {
-        let path = match path {
-            Ok(path) => path,
-            Err(e) => {
-                return Self::new(
-                    PathBuf::new(),
-                    Settings::default(),
-                    Some(e.to_string()),
-                    true,
-                );
-            }
+    /// turn saving off if the file mustn't be overwritten.
+    pub fn open(path: Option<PathBuf>) -> Self {
+        let (path, settings, warning) = match path {
+            None => (
+                None,
+                Settings::default(),
+                Some(
+                    "Couldn't find your config folder, so Raptor SSH can't save its settings \
+                     or change your ssh files."
+                        .to_owned(),
+                ),
+            ),
+            Some(path) => match Settings::load(&path) {
+                Ok((settings, warning)) => (Some(path), settings, warning),
+                Err(e) => {
+                    let warning = format!(
+                        "Couldn't load settings from {}: {e}. Raptor SSH won't change it or \
+                         your ssh files.",
+                        path.display()
+                    );
+                    (None, Settings::default(), Some(warning))
+                }
+            },
         };
-        match Settings::load(&path) {
-            Ok((settings, LoadStatus::Loaded | LoadStatus::Missing)) => {
-                Self::new(path, settings, None, false)
-            }
-            Ok((settings, LoadStatus::Repaired { dropped, backup })) => {
-                let warning = format!(
-                    "Some entries in your settings file were invalid and were left out: {}. \
-                     The file as it was is copied to {}.",
-                    dropped.join("; "),
-                    backup.display()
-                );
-                // Save the repaired settings on the next sync, so the backup
-                // and the warning happen once rather than on every launch.
-                let store = Self::new(path, settings, Some(warning), false);
-                store.unsaved.store(true, Ordering::Relaxed);
-                store
-            }
-            Err(e) => {
-                let warning = format!(
-                    "Couldn't load settings from {}: {e}. Raptor SSH won't change it or \
-                     your ssh files.",
-                    path.display()
-                );
-                Self::new(path, Settings::default(), Some(warning), true)
-            }
-        }
-    }
-
-    fn new(path: PathBuf, settings: Settings, warning: Option<String>, read_only: bool) -> Self {
         Self {
             path,
             settings: Mutex::new(settings),
             warning,
-            read_only,
             unsaved: AtomicBool::new(false),
         }
     }
@@ -89,8 +68,11 @@ impl SettingsStore {
         self.warning.as_deref()
     }
 
-    pub fn is_read_only(&self) -> bool {
-        self.read_only
+    /// False when the settings in memory are defaults standing in for a file
+    /// that couldn't be loaded: generating the ssh files from them would
+    /// empty them.
+    pub fn can_save(&self) -> bool {
+        self.path.is_some()
     }
 
     pub fn read<T>(&self, f: impl FnOnce(&Settings) -> T) -> T {
@@ -104,16 +86,14 @@ impl SettingsStore {
         &self,
         edit: impl FnOnce(&mut Settings) -> Result<(), Error>,
     ) -> Result<MutexGuard<'_, Settings>, String> {
-        if self.read_only {
-            return Err(self
-                .warning
-                .clone()
-                .unwrap_or_else(|| "settings are read-only".into()));
-        }
+        let Some(path) = &self.path else {
+            // Saving is only off when there is a warning saying why.
+            return Err(self.warning.clone().unwrap_or_default());
+        };
         let mut settings = self.lock();
         let mut next = settings.clone();
         edit(&mut next).map_err(|e| e.to_string())?;
-        next.save(&self.path)
+        next.save(path)
             .map_err(|e| format!("couldn't save settings: {e}"))?;
         self.unsaved.store(false, Ordering::Relaxed);
         *settings = next;
@@ -126,12 +106,13 @@ impl SettingsStore {
     pub fn sync(&self, f: impl FnOnce(&mut Settings) -> bool) -> Synced<'_> {
         let mut settings = self.lock();
         let changed = f(&mut settings);
-        let saved = if (changed || self.unsaved.load(Ordering::Relaxed)) && !self.read_only {
-            let saved = settings.save(&self.path);
-            self.unsaved.store(saved.is_err(), Ordering::Relaxed);
-            saved
-        } else {
-            Ok(())
+        let saved = match &self.path {
+            Some(path) if changed || self.unsaved.load(Ordering::Relaxed) => {
+                let saved = settings.save(path);
+                self.unsaved.store(saved.is_err(), Ordering::Relaxed);
+                saved
+            }
+            _ => Ok(()),
         };
         Synced {
             settings,
@@ -152,30 +133,10 @@ mod tests {
     use std::fs;
 
     #[test]
-    fn update_is_refused_when_read_only_and_file_untouched() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("settings.json");
-        let contents = r#"{ "version": 99 }"#;
-        fs::write(&path, contents).unwrap();
-
-        let store = SettingsStore::open(Ok(path.clone()));
-        assert!(store.is_read_only());
-        assert!(
-            store
-                .update(|s| {
-                    s.prefs.hide_include_prompt = true;
-                    Ok(())
-                })
-                .is_err()
-        );
-        assert_eq!(fs::read_to_string(&path).unwrap(), contents);
-    }
-
-    #[test]
     fn failed_edit_changes_neither_memory_nor_file() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("settings.json");
-        let store = SettingsStore::open(Ok(path.clone()));
+        let store = SettingsStore::open(Some(path.clone()));
 
         let result = store.update(|s| {
             s.prefs.hide_include_prompt = true;
@@ -190,7 +151,7 @@ mod tests {
     fn failed_save_is_retried_on_the_next_sync() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("settings.json");
-        let store = SettingsStore::open(Ok(path.clone()));
+        let store = SettingsStore::open(Some(path.clone()));
 
         // A directory where the file should be makes every save fail.
         fs::create_dir(&path).unwrap();
