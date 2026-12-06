@@ -66,6 +66,28 @@ impl AgentSocket {
             .collect()
     }
 
+    /// Whether this socket can be added by the user; the error says why not.
+    pub fn validate(&self) -> Result<(), &'static str> {
+        if self.name.trim().is_empty() {
+            return Err("socket name must not be empty");
+        }
+        if self.name.chars().any(char::is_control) {
+            return Err("socket name must be a single line");
+        }
+        if !self.path.is_absolute() {
+            return Err("socket path must be absolute");
+        }
+        // The path is written quoted into the ssh config.
+        if self
+            .path
+            .to_string_lossy()
+            .contains(|c: char| c == '"' || c.is_control())
+        {
+            return Err("socket path must not contain quotes or control characters");
+        }
+        Ok(())
+    }
+
     /// Whether `path` is one of this OS's built-in locations.
     pub fn is_builtin(path: &Path) -> bool {
         Self::defaults().iter().any(|d| d.path == path)

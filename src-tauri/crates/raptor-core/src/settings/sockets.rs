@@ -18,7 +18,9 @@ impl Settings {
     }
 
     pub fn add_socket(&mut self, socket: AgentSocket) -> Result<(), Error> {
-        validate_socket(&socket)?;
+        socket
+            .validate()
+            .map_err(|reason| Error::Invalid(reason.into()))?;
         if AgentSocket::is_builtin(&socket.path) {
             return Err(Error::BuiltinLocation(socket.path));
         }
@@ -39,29 +41,6 @@ impl Settings {
         self.sockets.remove(index);
         Ok(())
     }
-}
-
-fn validate_socket(socket: &AgentSocket) -> Result<(), Error> {
-    if socket.name.trim().is_empty() {
-        return Err(Error::Invalid("socket name must not be empty".into()));
-    }
-    if socket.name.chars().any(char::is_control) {
-        return Err(Error::Invalid("socket name must be a single line".into()));
-    }
-    if !socket.path.is_absolute() {
-        return Err(Error::Invalid("socket path must be absolute".into()));
-    }
-    // The path is written quoted into the ssh config.
-    if socket
-        .path
-        .to_string_lossy()
-        .contains(|c: char| c == '"' || c.is_control())
-    {
-        return Err(Error::Invalid(
-            "socket path must not contain quotes or control characters".into(),
-        ));
-    }
-    Ok(())
 }
 
 #[cfg(test)]
