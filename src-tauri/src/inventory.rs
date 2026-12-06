@@ -14,7 +14,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
-use crate::agent::SshKey;
+use crate::agent::{self, SshKey};
 use crate::output::OutputStatus;
 use crate::settings::{AgentSocket, KeyConfig, Settings};
 
@@ -166,7 +166,7 @@ pub fn current_targets(settings: &Settings) -> Vec<Target> {
 }
 
 pub fn fetch(socket: &AgentSocket) -> FetchOutcome {
-    match socket.fetch_keys() {
+    match agent::fetch_keys(&socket.path) {
         Ok(keys) => FetchOutcome::Online(keys),
         Err(e)
             if matches!(

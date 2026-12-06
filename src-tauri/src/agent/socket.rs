@@ -1,30 +1,29 @@
 use std::io;
 use std::os::unix::net::UnixStream;
+use std::path::Path;
 use std::time::Duration;
 
 use super::SshKey;
 use super::protocol;
-use crate::settings::AgentSocket;
 
 /// How long to wait on a socket before treating the agent as hung.
 const IO_TIMEOUT: Duration = Duration::from_secs(2);
 
-impl AgentSocket {
-    /// Ask the agent for its public keys. Always goes to the socket; never cached.
-    pub fn fetch_keys(&self) -> io::Result<Vec<SshKey>> {
-        let mut stream = self.connect()?;
-        protocol::request_identities(&mut stream)?
-            .into_iter()
-            .map(|(blob, comment)| SshKey::from_blob(&blob, &comment))
-            .collect()
-    }
+/// Ask the agent at `path` for its public keys. Always goes to the socket;
+/// never cached.
+pub fn fetch_keys(path: &Path) -> io::Result<Vec<SshKey>> {
+    let mut stream = connect(path)?;
+    protocol::request_identities(&mut stream)?
+        .into_iter()
+        .map(|(blob, comment)| SshKey::from_blob(&blob, &comment))
+        .collect()
+}
 
-    fn connect(&self) -> io::Result<UnixStream> {
-        let stream = UnixStream::connect(&self.path)?;
-        stream.set_read_timeout(Some(IO_TIMEOUT))?;
-        stream.set_write_timeout(Some(IO_TIMEOUT))?;
-        Ok(stream)
-    }
+fn connect(path: &Path) -> io::Result<UnixStream> {
+    let stream = UnixStream::connect(path)?;
+    stream.set_read_timeout(Some(IO_TIMEOUT))?;
+    stream.set_write_timeout(Some(IO_TIMEOUT))?;
+    Ok(stream)
 }
 
 #[cfg(test)]
@@ -33,7 +32,7 @@ mod tests {
     use crate::agent::protocol::testutil::{frame, identities_answer, put_string};
     use std::io::{Read, Write};
     use std::os::unix::net::UnixListener;
-    use std::path::{Path, PathBuf};
+    use std::path::PathBuf;
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::thread;
 
@@ -78,8 +77,7 @@ mod tests {
         let blob = ed25519_blob();
         spawn_fake_agent(&path, identities_answer(&[(&blob, "work"), (&blob, "")]));
 
-        let socket = AgentSocket::new("Fake", &path);
-        let keys = socket.fetch_keys().unwrap();
+        let keys = fetch_keys(&path).unwrap();
         assert_eq!(keys.len(), 2);
         assert_eq!(keys[0].algorithm, "ssh-ed25519");
         assert_eq!(keys[0].comment.as_deref(), Some("work"));
@@ -91,17 +89,14 @@ mod tests {
 
     #[test]
     fn missing_and_stale_sockets_are_offline() {
-        let missing = AgentSocket::new("Missing", temp_socket_path("missing"));
-        let e = missing.fetch_keys().unwrap_err();
+        let e = fetch_keys(&temp_socket_path("missing")).unwrap_err();
         assert_eq!(e.kind(), io::ErrorKind::NotFound);
 
         // Bind then drop: the file stays on disk but nothing is listening.
         let stale_path = temp_socket_path("stale");
         drop(UnixListener::bind(&stale_path).unwrap());
         assert!(stale_path.exists());
-        let e = AgentSocket::new("Stale", &stale_path)
-            .fetch_keys()
-            .unwrap_err();
+        let e = fetch_keys(&stale_path).unwrap_err();
         assert_eq!(e.kind(), io::ErrorKind::ConnectionRefused);
 
         let _ = std::fs::remove_file(&stale_path);
