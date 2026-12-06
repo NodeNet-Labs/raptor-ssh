@@ -104,8 +104,7 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::agent::SshKey;
-    use crate::settings::testutil::{config, key, sample};
+    use crate::settings::testutil::{self, config, sample};
 
     #[test]
     fn missing_file_gives_defaults_without_writing() {
@@ -144,18 +143,11 @@ mod tests {
         assert_eq!(key["key"]["fingerprint"], "SHA256:a");
 
         let mut bare = Settings::default();
-        bare.configure_key(key_with_comment(), None, config("Bare", "bare"))
+        bare.configure_key(testutil::key("b", Some("c")), None, config("Bare", "bare"))
             .unwrap();
         let key = &serde_json::to_value(bare).unwrap()["keys"][0];
         for absent in ["hostname", "port", "user", "options", "last_socket"] {
             assert!(key.get(absent).is_none(), "{absent} should be skipped");
-        }
-    }
-
-    fn key_with_comment() -> SshKey {
-        SshKey {
-            comment: Some("c".into()),
-            ..key("b")
         }
     }
 

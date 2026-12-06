@@ -366,26 +366,10 @@ fn status_of(outcome: &FetchOutcome) -> SocketStatus {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settings::testutil::{config, key};
 
     fn sock(name: &str, path: &str) -> AgentSocket {
         AgentSocket::new(name, path)
-    }
-
-    fn key(fp: &str, comment: Option<&str>) -> SshKey {
-        SshKey {
-            algorithm: "ssh-ed25519".into(),
-            public_key: format!("AAAA{fp}"),
-            fingerprint: format!("SHA256:{fp}"),
-            comment: comment.map(Into::into),
-        }
-    }
-
-    fn config(name: &str) -> KeyConfig {
-        KeyConfig {
-            name: name.into(),
-            host: name.to_lowercase(),
-            ..Default::default()
-        }
     }
 
     fn result(
@@ -586,8 +570,12 @@ mod tests {
     #[test]
     fn configured_keys_stay_when_offline() {
         let mut s = settings_with(&[sock("A", "/a.sock")]);
-        s.configure_key(key("x", None), Some("/a.sock".into()), config("Work"))
-            .unwrap();
+        s.configure_key(
+            key("x", None),
+            Some("/a.sock".into()),
+            config("Work", "work"),
+        )
+        .unwrap();
 
         let f = fetched(vec![result(
             sock("A", "/a.sock"),
@@ -613,8 +601,12 @@ mod tests {
     #[test]
     fn last_seen_falls_back_to_path_for_unknown_sockets() {
         let mut s = Settings::default();
-        s.configure_key(key("x", None), Some("/removed.sock".into()), config("Work"))
-            .unwrap();
+        s.configure_key(
+            key("x", None),
+            Some("/removed.sock".into()),
+            config("Work", "work"),
+        )
+        .unwrap();
         let f = fetched(vec![]);
         update(&mut s, &f);
         let snap = view(&s, Some(&f));
@@ -630,7 +622,7 @@ mod tests {
         s.configure_key(
             key("x", Some("old")),
             Some("/a.sock".into()),
-            config("Work"),
+            config("Work", "work"),
         )
         .unwrap();
 
@@ -660,7 +652,7 @@ mod tests {
     #[test]
     fn same_key_in_two_agents_is_one_card() {
         let mut s = settings_with(&[sock("A", "/a.sock")]);
-        s.configure_key(key("x", None), None, config("Work"))
+        s.configure_key(key("x", None), None, config("Work", "work"))
             .unwrap();
         let f = fetched(vec![
             result(
@@ -692,9 +684,9 @@ mod tests {
     #[test]
     fn key_order_is_configured_by_name_then_live() {
         let mut s = settings_with(&[sock("A", "/a.sock")]);
-        s.configure_key(key("1", None), None, config("zeta"))
+        s.configure_key(key("1", None), None, config("zeta", "zeta"))
             .unwrap();
-        s.configure_key(key("2", None), None, config("Alpha"))
+        s.configure_key(key("2", None), None, config("Alpha", "alpha"))
             .unwrap();
         let f = fetched(vec![result(
             sock("A", "/a.sock"),
@@ -737,8 +729,12 @@ mod tests {
     fn unchecked_snapshot_shows_saved_state_only() {
         let mut s = settings_with(&[sock("A", "/a.sock"), sock("B", "/b.sock")]);
         s.set_socket_enabled(Path::new("/b.sock"), false).unwrap();
-        s.configure_key(key("x", None), Some("/a.sock".into()), config("Work"))
-            .unwrap();
+        s.configure_key(
+            key("x", None),
+            Some("/a.sock".into()),
+            config("Work", "work"),
+        )
+        .unwrap();
 
         let snap = view(&s, None);
         assert_eq!(snap.refreshed_at, None);

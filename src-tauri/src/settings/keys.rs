@@ -196,7 +196,7 @@ mod tests {
         let mut cfg = config("  Name ", " host ");
         cfg.hostname = Some("  ".into());
         cfg.user = Some(" git ".into());
-        s.configure_key(key("a"), None, cfg).unwrap();
+        s.configure_key(key("a", None), None, cfg).unwrap();
 
         let stored = &s.key("SHA256:a").unwrap().config;
         assert_eq!(stored.name, "Name");
@@ -251,7 +251,9 @@ mod tests {
             },
         ];
         for cfg in cases {
-            let e = s.configure_key(key("a"), None, cfg.clone()).unwrap_err();
+            let e = s
+                .configure_key(key("a", None), None, cfg.clone())
+                .unwrap_err();
             assert!(matches!(e, Error::Invalid(_)), "{cfg:?}: {e:?}");
         }
         assert!(s.keys.is_empty());
@@ -261,16 +263,16 @@ mod tests {
     fn configure_rejects_clashing_names_and_hosts() {
         let mut s = sample(); // "Work GitHub" / "github-work"
         let e = s
-            .configure_key(key("b"), None, config("work-github", "other"))
+            .configure_key(key("b", None), None, config("work-github", "other"))
             .unwrap_err();
         assert!(matches!(e, Error::NameTaken { .. }), "{e:?}");
         let e = s
-            .configure_key(key("b"), None, config("Other", "GitHub-Work"))
+            .configure_key(key("b", None), None, config("Other", "GitHub-Work"))
             .unwrap_err();
         assert!(matches!(e, Error::HostTaken { .. }), "{e:?}");
 
         // Re-saving the same key with its own name and host is fine.
-        s.configure_key(key("a"), None, config("Work GitHub", "github-work"))
+        s.configure_key(key("a", None), None, config("Work GitHub", "github-work"))
             .unwrap();
     }
 
@@ -279,7 +281,7 @@ mod tests {
         let mut s = sample();
         let updated = SshKey {
             comment: Some("new comment".into()),
-            ..key("a")
+            ..key("a", None)
         };
         s.configure_key(updated, None, config("Renamed", "renamed"))
             .unwrap();

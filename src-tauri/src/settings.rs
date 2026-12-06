@@ -125,12 +125,12 @@ fn default_true() -> bool {
 pub(crate) mod testutil {
     use super::*;
 
-    pub fn key(fp: &str) -> SshKey {
+    pub fn key(fp: &str, comment: Option<&str>) -> SshKey {
         SshKey {
             algorithm: "ssh-ed25519".into(),
-            public_key: "AAAA".into(),
+            public_key: format!("AAAA{fp}"),
             fingerprint: format!("SHA256:{fp}"),
-            comment: None,
+            comment: comment.map(Into::into),
         }
     }
 
@@ -152,7 +152,7 @@ pub(crate) mod testutil {
         cfg.port = Some(22);
         cfg.user = Some("git".into());
         cfg.options.insert("ForwardAgent".into(), "yes".into());
-        s.configure_key(key("a"), Some("/tmp/custom.sock".into()), cfg)
+        s.configure_key(key("a", None), Some("/tmp/custom.sock".into()), cfg)
             .unwrap();
         s
     }

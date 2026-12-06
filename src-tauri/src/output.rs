@@ -413,21 +413,13 @@ fn utc_stamp(unix_secs: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::agent::{AgentSocket, SshKey};
+    use crate::agent::AgentSocket;
     use crate::settings::KeyConfig;
+    use crate::settings::testutil::key;
     use std::os::unix::fs::symlink;
 
     fn layout() -> Layout {
         Layout::new(PathBuf::from("/Users/me"))
-    }
-
-    fn key(fp: &str, comment: Option<&str>) -> SshKey {
-        SshKey {
-            algorithm: "ssh-ed25519".into(),
-            public_key: format!("AAAA{fp}"),
-            fingerprint: format!("SHA256:{fp}"),
-            comment: comment.map(Into::into),
-        }
     }
 
     fn sample() -> Settings {
