@@ -56,8 +56,8 @@ pub struct SocketRef {
     pub path: PathBuf,
 }
 
-/// Sockets to check: the built-in locations, then the custom sockets, then
-/// `$SSH_AUTH_SOCK` if enabled. Each path appears once.
+/// [`current_targets`], with the built-in locations and `$SSH_AUTH_SOCK`
+/// passed in.
 fn targets(
     custom: &[AgentSocket],
     include_env: bool,
@@ -84,7 +84,8 @@ fn targets(
     out
 }
 
-/// [`targets`] with this machine's built-in locations and `$SSH_AUTH_SOCK`.
+/// Sockets to check on this machine: the built-in locations, then the custom
+/// sockets, then `$SSH_AUTH_SOCK` if `include_env`. Each path appears once.
 pub fn current_targets(custom: &[AgentSocket], include_env: bool) -> Vec<Target> {
     targets(
         custom,

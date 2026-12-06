@@ -6,7 +6,7 @@
 //!   keys/<name-in-kebab>.pub    0644   the public key, for IdentityFile
 //! ```
 //!
-//! [`render`] builds everything in memory (no I/O, fully tested); [`write`]
+//! [`render`] builds everything in memory (no I/O, fully tested); [`write()`]
 //! puts it on disk. [`is_included`] / [`add_include`] deal with the user's
 //! own `~/.ssh/config`, which is only ever changed on request.
 
