@@ -10,14 +10,12 @@ use super::{Error, LoadStatus, Settings};
 pub struct SettingsStore {
     path: PathBuf,
     settings: Mutex<Settings>,
-    /// Shown to the user, e.g. "settings were corrupt and have been reset".
+    /// Shown to the user, e.g. "the settings file couldn't be read".
     warning: Option<String>,
     /// Set when the settings file can't safely be written (unknown location,
-    /// or written by a newer version). Edits are refused instead of
-    /// overwriting it.
+    /// unreadable, or written by a newer version). Edits are refused instead
+    /// of overwriting it.
     read_only: bool,
-    /// A corrupt file was moved aside and the settings started fresh.
-    recovered: bool,
     /// The last save failed, so the file is behind the in-memory settings.
     /// Only touched while the settings lock is held.
     unsaved: AtomicBool,
@@ -66,20 +64,10 @@ impl SettingsStore {
                 store.unsaved.store(true, Ordering::Relaxed);
                 store
             }
-            Ok((settings, LoadStatus::Recovered { backup, reason })) => {
-                let warning = format!(
-                    "Your settings file couldn't be read ({reason}). It was moved to {} \
-                     and Raptor SSH started with fresh settings.",
-                    backup.display()
-                );
-                Self {
-                    recovered: true,
-                    ..Self::new(path, settings, Some(warning), false)
-                }
-            }
             Err(e) => {
                 let warning = format!(
-                    "Couldn't load settings from {}: {e}. Changes won't be saved.",
+                    "Couldn't load settings from {}: {e}. Raptor SSH won't change it or \
+                     your ssh files.",
                     path.display()
                 );
                 Self::new(path, Settings::default(), Some(warning), true)
@@ -93,7 +81,6 @@ impl SettingsStore {
             settings: Mutex::new(settings),
             warning,
             read_only,
-            recovered: false,
             unsaved: AtomicBool::new(false),
         }
     }
@@ -104,10 +91,6 @@ impl SettingsStore {
 
     pub fn is_read_only(&self) -> bool {
         self.read_only
-    }
-
-    pub fn was_recovered(&self) -> bool {
-        self.recovered
     }
 
     pub fn read<T>(&self, f: impl FnOnce(&Settings) -> T) -> T {

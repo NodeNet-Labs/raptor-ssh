@@ -23,12 +23,6 @@ pub(super) enum LoadStatus {
         dropped: Vec<String>,
         backup: PathBuf,
     },
-    /// The file could not be parsed. It was moved to `backup` and defaults
-    /// were returned; the UI should show `reason`.
-    Recovered {
-        backup: PathBuf,
-        reason: String,
-    },
 }
 
 impl Settings {
@@ -53,16 +47,16 @@ impl Settings {
             Err(e) => return Err(e),
         };
 
-        let recover = |reason: String| -> io::Result<(Self, LoadStatus)> {
-            let backup = with_suffix(path, &format!(".bak-{}", unix_now()));
-            fs::rename(path, &backup)?;
-            Ok((Self::default(), LoadStatus::Recovered { backup, reason }))
+        // A file that won't parse is left alone, like one from a newer
+        // release: starting from defaults would empty the generated files.
+        let unreadable = |e: serde_json::Error| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("invalid settings ({e}); fix or remove the file"),
+            )
         };
 
-        let value: serde_json::Value = match serde_json::from_slice(&bytes) {
-            Ok(value) => value,
-            Err(e) => return recover(e.to_string()),
-        };
+        let value: serde_json::Value = serde_json::from_slice(&bytes).map_err(unreadable)?;
 
         // Check the version before the full parse, so a file from a newer
         // release is left untouched rather than treated as corrupt.
@@ -78,22 +72,18 @@ impl Settings {
             ));
         }
 
-        match Self::deserialize(value) {
-            Ok(mut settings) => {
-                // Before the key replay, which would let a duplicate overwrite
-                // the first entry instead of being dropped.
-                settings.dedupe();
-                let mut dropped = settings.drop_invalid_sockets();
-                dropped.extend(settings.drop_invalid_keys());
-                if dropped.is_empty() {
-                    return Ok((settings, LoadStatus::Loaded));
-                }
-                let backup = with_suffix(path, &format!(".bak-{}", unix_now()));
-                fs::copy(path, &backup)?;
-                Ok((settings, LoadStatus::Repaired { dropped, backup }))
-            }
-            Err(e) => recover(e.to_string()),
+        let mut settings = Self::deserialize(value).map_err(unreadable)?;
+        // Before the key replay, which would let a duplicate overwrite the
+        // first entry instead of being dropped.
+        settings.dedupe();
+        let mut dropped = settings.drop_invalid_sockets();
+        dropped.extend(settings.drop_invalid_keys());
+        if dropped.is_empty() {
+            return Ok((settings, LoadStatus::Loaded));
         }
+        let backup = with_suffix(path, &format!(".bak-{}", unix_now()));
+        fs::copy(path, &backup)?;
+        Ok((settings, LoadStatus::Repaired { dropped, backup }))
     }
 
     /// Write atomically: a temp file in the same directory, then rename.
@@ -187,20 +177,16 @@ mod tests {
     }
 
     #[test]
-    fn corrupt_file_is_moved_aside() {
+    fn corrupt_file_is_left_untouched() {
         // Invalid JSON, and valid JSON with the wrong types.
         for contents in ["{ not json", r#"{ "sockets": "nope" }"#] {
             let dir = tempfile::tempdir().unwrap();
             let path = dir.path().join("settings.json");
             fs::write(&path, contents).unwrap();
 
-            let (settings, status) = Settings::load(&path).unwrap();
-            assert_eq!(settings, Settings::default());
-            let LoadStatus::Recovered { backup, .. } = status else {
-                panic!("expected Recovered for {contents:?}, got {status:?}");
-            };
-            assert!(!path.exists());
-            assert_eq!(fs::read_to_string(&backup).unwrap(), contents);
+            let e = Settings::load(&path).unwrap_err();
+            assert_eq!(e.kind(), io::ErrorKind::InvalidData, "{contents:?}");
+            assert_eq!(fs::read_to_string(&path).unwrap(), contents);
         }
     }
 
