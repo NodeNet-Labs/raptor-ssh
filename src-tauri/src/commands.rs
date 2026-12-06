@@ -1,26 +1,15 @@
-//! Tauri glue: shared state, commands, and refresh triggers.
-//!
-//! Every refresh (launch and window focus when enabled in the settings, the
-//! Refresh button, socket edits) emits [`REFRESH_STARTED_EVENT`] when it
-//! begins checking sockets and ends by emitting [`SNAPSHOT_EVENT`] with the
-//! new [`Snapshot`]. Commands also return the snapshot directly.
-//!
-//! With the launch check off, the app starts from [`inventory::unchecked`]
-//! and contacts no agent until something asks for a refresh.
+//! Tauri glue: the commands, the refresh triggers, and the events [`App`]
+//! sends, emitted to the frontend.
 
-use std::io;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard, TryLockError};
-use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::agent::SshKey;
-use crate::inventory::{self, Fetched, Snapshot};
-use crate::output::{self, IncludeOutcome, Layout, OutputStatus};
-use crate::settings::{AgentSocket, KeyConfig, Settings, SettingsStore};
+use crate::app::{App, AppEvent};
+use crate::inventory::Snapshot;
+use crate::output::{self, IncludeOutcome, Layout};
+use crate::settings::{AgentSocket, KeyConfig, Settings};
 use crate::sockets::expand_tilde;
 
 pub const SNAPSHOT_EVENT: &str = "snapshot-updated";
@@ -28,239 +17,44 @@ pub const SNAPSHOT_EVENT: &str = "snapshot-updated";
 /// [`SNAPSHOT_EVENT`] marks its end.
 pub const REFRESH_STARTED_EVENT: &str = "refresh-started";
 
-/// Focus refreshes are skipped if the last refresh finished this recently.
-const FOCUS_DEBOUNCE: Duration = Duration::from_secs(2);
-
-pub struct AppState {
-    settings: SettingsStore,
-    live: Mutex<Live>,
-    /// Held for the whole of a refresh or re-merge so they never interleave
-    /// (an older result can't overwrite a newer one). Holds the time the last
-    /// socket check finished, for the focus debounce.
-    refresh_lock: Mutex<Option<Instant>>,
-    /// Where the generated ssh files go; `None` if home is unknown.
-    layout: Option<Layout>,
-    /// Off while settings are read-only, and after a reset of corrupt
-    /// settings until the user's first change: generating from empty
-    /// defaults would delete every Host block and .pub file.
-    generate_enabled: AtomicBool,
-    /// Last failure writing the generated files.
-    output_error: Mutex<Option<String>>,
+/// The app, with its settings and ssh files in their real locations.
+pub fn open_app(handle: AppHandle) -> App {
+    App::open(
+        Settings::default_path(),
+        Layout::from_home_dir().ok(),
+        Box::new(move |event| emit(&handle, event)),
+    )
 }
 
-#[derive(Default)]
-struct Live {
-    /// Last socket check results, re-used when only key settings change.
-    /// `None` until the first check.
-    fetched: Option<Fetched>,
-    /// `None` until the launch refresh finishes (or the unchecked snapshot
-    /// is shown), so the UI can tell "loading" from "not checked".
-    snapshot: Option<Snapshot>,
-}
-
-impl AppState {
-    pub fn load() -> Self {
-        let settings = SettingsStore::open(Settings::default_path());
-        let generate_enabled = !settings.is_read_only() && !settings.was_recovered();
-        let state = Self {
-            settings,
-            live: Mutex::new(Live::default()),
-            refresh_lock: Mutex::new(None),
-            layout: Layout::from_home_dir().ok(),
-            generate_enabled: AtomicBool::new(generate_enabled),
-            output_error: Mutex::new(None),
-        };
-        // Recreate the files in case they were deleted by hand.
-        state.settings.read(|settings| state.generate(settings));
-        state
-    }
-
-    /// Check all sockets, merge, save if needed, store and emit. Blocking.
-    pub fn refresh(&self, app: &AppHandle) -> Snapshot {
-        let mut last = lock(&self.refresh_lock);
-        let snapshot = self.fetch_and_apply(app);
-        *last = Some(Instant::now());
-        snapshot
-    }
-
-    /// Refresh unless one is running or one finished within [`FOCUS_DEBOUNCE`].
-    pub fn refresh_if_idle(&self, app: &AppHandle) {
-        let mut last = match self.refresh_lock.try_lock() {
-            Ok(guard) => guard,
-            Err(TryLockError::WouldBlock) => return,
-            Err(TryLockError::Poisoned(p)) => p.into_inner(),
-        };
-        if last.is_some_and(|t| t.elapsed() < FOCUS_DEBOUNCE) {
-            return;
-        }
-        self.fetch_and_apply(app);
-        *last = Some(Instant::now());
-    }
-
-    /// Re-merge the last socket results without touching the sockets; used
-    /// after key and app settings change, so the UI updates instantly. If
-    /// the agents haven't been checked yet, they still aren't.
-    fn remerge(&self, app: &AppHandle) -> Snapshot {
-        let _guard = lock(&self.refresh_lock);
-        let fetched = lock(&self.live).fetched.clone();
-        match fetched {
-            Some(fetched) => self.apply(app, fetched),
-            None => self.apply_unchecked(app),
-        }
-    }
-
-    /// Show the saved keys without checking any socket. Used at launch when
-    /// the launch refresh is off.
-    pub fn show_unchecked(&self, app: &AppHandle) {
-        let _guard = lock(&self.refresh_lock);
-        self.apply_unchecked(app);
-    }
-
-    /// Caller must hold `refresh_lock`.
-    fn apply_unchecked(&self, app: &AppHandle) -> Snapshot {
-        let snapshot = self.settings.read(|settings| {
-            let mut snapshot = inventory::unchecked(settings);
-            self.annotate(&mut snapshot, settings);
-            snapshot
-        });
-        *lock(&self.live) = Live {
-            fetched: None,
-            snapshot: Some(snapshot.clone()),
-        };
-        let _ = app.emit(SNAPSHOT_EVENT, &snapshot);
-        snapshot
-    }
-
-    fn refresh_on_launch(&self) -> bool {
-        self.settings.read(|s| s.refresh_on_launch)
-    }
-
-    fn refresh_on_focus(&self) -> bool {
-        self.settings.read(|s| s.refresh_on_focus)
-    }
-
-    /// Caller must hold `refresh_lock`.
-    fn fetch_and_apply(&self, app: &AppHandle) -> Snapshot {
-        let _ = app.emit(REFRESH_STARTED_EVENT, ());
-        // Settings lock is released before any socket I/O.
-        let targets = self.settings.read(inventory::current_targets);
-        let fetched = inventory::fetch_all(targets);
-        self.apply(app, fetched)
-    }
-
-    /// Caller must hold `refresh_lock`.
-    fn apply(&self, app: &AppHandle, fetched: Fetched) -> Snapshot {
-        let snapshot = {
-            let (settings, mut snapshot, saved) = self
-                .settings
-                .sync(|settings| inventory::merge(settings, &fetched));
-            if saved {
-                // A key's comment or socket may have changed: regenerate.
-                self.generate(&settings);
-            }
-            self.annotate(&mut snapshot, &settings);
-            snapshot
-        };
-        *lock(&self.live) = Live {
-            fetched: Some(fetched),
-            snapshot: Some(snapshot.clone()),
-        };
-        let _ = app.emit(SNAPSHOT_EVENT, &snapshot);
-        snapshot
-    }
-
-    /// Apply `f` to a copy of the settings and save it (see
-    /// [`SettingsStore::update`]), then regenerate the ssh files.
-    fn update_settings(
-        &self,
-        f: impl FnOnce(&mut Settings) -> io::Result<()>,
-    ) -> Result<(), String> {
-        let settings = self.settings.update(f)?;
-        self.generate_enabled.store(true, Ordering::Relaxed);
-        self.generate(&settings);
-        Ok(())
-    }
-
-    /// Write `~/.ssh/raptor-ssh/` from `settings`, recording any error for
-    /// the UI. Callers hold the settings lock, so writes never interleave.
-    fn generate(&self, settings: &Settings) {
-        if !self.generate_enabled.load(Ordering::Relaxed) {
-            return;
-        }
-        let Some(layout) = &self.layout else { return };
-        let result = output::write(&output::render(settings, layout), layout);
-        *lock(&self.output_error) = result
-            .err()
-            .map(|e| format!("Couldn't write {}: {e}", layout.display(&layout.dir)));
-    }
-
-    /// Fill in the parts of the snapshot that come from the generated files.
-    fn annotate(&self, snapshot: &mut Snapshot, settings: &Settings) {
-        let Some(layout) = &self.layout else {
-            snapshot.output = OutputStatus {
-                error: Some(
-                    "Couldn't find your home folder, so no ssh files can be written.".into(),
-                ),
-                hide_include_prompt: settings.hide_include_prompt,
-                ..Default::default()
-            };
-            return;
-        };
-        for view in &mut snapshot.keys {
-            view.pub_path = view
-                .config
-                .as_ref()
-                .map(|c| layout.display(&layout.pub_path(&c.file_stem())));
-        }
-        snapshot.output = OutputStatus {
-            config_path: layout.display(&layout.config_path()),
-            include_line: layout.include_line(),
-            included: output::include_status(layout),
-            error: lock(&self.output_error).clone(),
-            hide_include_prompt: settings.hide_include_prompt,
-        };
-    }
-
-    /// A key to configure: the saved copy if configured, else the live one
-    /// (with the socket it's on).
-    fn find_key(&self, fingerprint: &str) -> Option<(SshKey, Option<PathBuf>)> {
-        if let Some(key) = self
-            .settings
-            .read(|s| s.key(fingerprint).map(|c| c.key.clone()))
-        {
-            return Some((key, None));
-        }
-        lock(&self.live)
-            .snapshot
-            .iter()
-            .flat_map(|snapshot| &snapshot.keys)
-            .find(|k| k.key.fingerprint == fingerprint)
-            .map(|k| (k.key.clone(), k.sockets.first().map(|s| s.path.clone())))
-    }
+fn emit(handle: &AppHandle, event: AppEvent) {
+    let _ = match event {
+        AppEvent::RefreshStarted => handle.emit(REFRESH_STARTED_EVENT, ()),
+        AppEvent::Snapshot(snapshot) => handle.emit(SNAPSHOT_EVENT, snapshot),
+    };
 }
 
 /// Window focus handler: if enabled in the settings, refresh in the
 /// background, debounced.
 pub fn on_focus(app: &AppHandle) {
-    match app.try_state::<AppState>() {
+    match app.try_state::<App>() {
         Some(state) if state.refresh_on_focus() => {}
         _ => return,
     }
     let app = app.clone();
-    tauri::async_runtime::spawn_blocking(move || app.state::<AppState>().refresh_if_idle(&app));
+    tauri::async_runtime::spawn_blocking(move || app.state::<App>().refresh_if_idle());
 }
 
 /// At launch: refresh in the background (so the window opens immediately)
 /// if enabled in the settings, else show the saved keys unchecked.
 pub fn on_launch(app: &AppHandle) {
-    let state = app.state::<AppState>();
+    let state = app.state::<App>();
     if !state.refresh_on_launch() {
-        state.show_unchecked(app);
+        state.show_unchecked();
         return;
     }
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        app.state::<AppState>().refresh(&app);
+        app.state::<App>().refresh();
     });
 }
 
@@ -270,28 +64,28 @@ pub fn on_launch(app: &AppHandle) {
 
 /// `None` while the launch refresh is still running.
 #[tauri::command(rename_all = "snake_case")]
-pub fn get_snapshot(state: State<'_, AppState>) -> Option<Snapshot> {
-    lock(&state.live).snapshot.clone()
+pub fn get_snapshot(state: State<'_, App>) -> Option<Snapshot> {
+    state.snapshot()
 }
 
 /// A problem loading the settings file, to show once at startup.
 #[tauri::command(rename_all = "snake_case")]
-pub fn get_settings_warning(state: State<'_, AppState>) -> Option<String> {
-    state.settings.warning().map(str::to_owned)
+pub fn get_settings_warning(state: State<'_, App>) -> Option<String> {
+    state.settings_warning().map(str::to_owned)
 }
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn refresh(app: AppHandle) -> Result<Snapshot, String> {
-    blocking(app, |app, state| Ok(state.refresh(app))).await
+    blocking(app, |state| Ok(state.refresh())).await
 }
 
 /// `path` may start with `~/`.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn add_socket(app: AppHandle, name: String, path: String) -> Result<Snapshot, String> {
-    blocking(app, move |app, state| {
+    blocking(app, move |state| {
         let socket = AgentSocket::new(name.trim(), expand_tilde(&path));
         state.update_settings(|s| s.add_socket(socket))?;
-        Ok(state.refresh(app))
+        Ok(state.refresh())
     })
     .await
 }
@@ -304,10 +98,10 @@ pub async fn update_socket(
     name: String,
     new_path: String,
 ) -> Result<Snapshot, String> {
-    blocking(app, move |app, state| {
+    blocking(app, move |state| {
         let socket = AgentSocket::new(name.trim(), expand_tilde(&new_path));
         state.update_settings(|s| s.update_socket(&path, socket))?;
-        Ok(state.refresh(app))
+        Ok(state.refresh())
     })
     .await
 }
@@ -318,30 +112,30 @@ pub async fn set_socket_enabled(
     path: PathBuf,
     enabled: bool,
 ) -> Result<Snapshot, String> {
-    blocking(app, move |app, state| {
+    blocking(app, move |state| {
         state.update_settings(|s| s.set_socket_enabled(&path, enabled))?;
-        Ok(state.refresh(app))
+        Ok(state.refresh())
     })
     .await
 }
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn remove_socket(app: AppHandle, path: PathBuf) -> Result<Snapshot, String> {
-    blocking(app, move |app, state| {
+    blocking(app, move |state| {
         state.update_settings(|s| s.remove_socket(&path).map(drop))?;
-        Ok(state.refresh(app))
+        Ok(state.refresh())
     })
     .await
 }
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn set_include_env_socket(app: AppHandle, include: bool) -> Result<Snapshot, String> {
-    blocking(app, move |app, state| {
+    blocking(app, move |state| {
         state.update_settings(|s| {
             s.include_env_socket = include;
             Ok(())
         })?;
-        Ok(state.refresh(app))
+        Ok(state.refresh())
     })
     .await
 }
@@ -354,48 +148,48 @@ pub async fn configure_key(
     fingerprint: String,
     config: KeyConfig,
 ) -> Result<Snapshot, String> {
-    blocking(app, move |app, state| {
+    blocking(app, move |state| {
         let (key, last_socket) = state
             .find_key(&fingerprint)
             .ok_or("This key isn't available anymore. Is its password manager still running?")?;
         state.update_settings(|s| s.configure_key(key, last_socket, config))?;
-        Ok(state.remerge(app))
+        Ok(state.remerge())
     })
     .await
 }
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn set_hide_include_prompt(app: AppHandle, hide: bool) -> Result<Snapshot, String> {
-    blocking(app, move |app, state| {
+    blocking(app, move |state| {
         state.update_settings(|s| {
             s.hide_include_prompt = hide;
             Ok(())
         })?;
-        Ok(state.remerge(app))
+        Ok(state.remerge())
     })
     .await
 }
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn set_refresh_on_launch(app: AppHandle, enabled: bool) -> Result<Snapshot, String> {
-    blocking(app, move |app, state| {
+    blocking(app, move |state| {
         state.update_settings(|s| {
             s.refresh_on_launch = enabled;
             Ok(())
         })?;
-        Ok(state.remerge(app))
+        Ok(state.remerge())
     })
     .await
 }
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn set_refresh_on_focus(app: AppHandle, enabled: bool) -> Result<Snapshot, String> {
-    blocking(app, move |app, state| {
+    blocking(app, move |state| {
         state.update_settings(|s| {
             s.refresh_on_focus = enabled;
             Ok(())
         })?;
-        Ok(state.remerge(app))
+        Ok(state.remerge())
     })
     .await
 }
@@ -409,11 +203,8 @@ pub struct AddIncludeResponse {
 /// Add the Include line to the top of `~/.ssh/config`, after backing it up.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn add_include(app: AppHandle) -> Result<AddIncludeResponse, String> {
-    blocking(app, |app, state| {
-        let layout = state
-            .layout
-            .as_ref()
-            .ok_or("Couldn't find your home folder.")?;
+    blocking(app, |state| {
+        let layout = state.layout().ok_or("Couldn't find your home folder.")?;
         let outcome = output::add_include(layout).map_err(|e| {
             format!(
                 "Couldn't update {}: {e}",
@@ -422,7 +213,7 @@ pub async fn add_include(app: AppHandle) -> Result<AddIncludeResponse, String> {
         })?;
         Ok(AddIncludeResponse {
             outcome,
-            snapshot: state.remerge(app),
+            snapshot: state.remerge(),
         })
     })
     .await
@@ -431,9 +222,9 @@ pub async fn add_include(app: AppHandle) -> Result<AddIncludeResponse, String> {
 /// Forget a key's settings. If its agent is offline, it disappears.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn unconfigure_key(app: AppHandle, fingerprint: String) -> Result<Snapshot, String> {
-    blocking(app, move |app, state| {
+    blocking(app, move |state| {
         state.update_settings(|s| s.unconfigure_key(&fingerprint).map(drop))?;
-        Ok(state.remerge(app))
+        Ok(state.remerge())
     })
     .await
 }
@@ -445,17 +236,9 @@ pub async fn unconfigure_key(app: AppHandle, fingerprint: String) -> Result<Snap
 async fn blocking<T, F>(app: AppHandle, f: F) -> Result<T, String>
 where
     T: Send + 'static,
-    F: FnOnce(&AppHandle, &AppState) -> Result<T, String> + Send + 'static,
+    F: FnOnce(&App) -> Result<T, String> + Send + 'static,
 {
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app.state::<AppState>();
-        f(&app, state.inner())
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
-/// Lock, ignoring poisoning: a panic elsewhere shouldn't brick the app.
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(|p| p.into_inner())
+    tauri::async_runtime::spawn_blocking(move || f(app.state::<App>().inner()))
+        .await
+        .map_err(|e| e.to_string())?
 }
