@@ -40,14 +40,18 @@ export type PublicKey = {
   fingerprint: string;
 };
 
+/** built_in: a known agent location. shell: $SSH_AUTH_SOCK, whose path can
+ * change every login. user_added: from Settings. */
+export type SocketSource = "built_in" | "shell" | "user_added";
+
 export type Socket = {
   path: string;
   label: string;
   keys: PublicKey[];
-  /** Why the agent couldn't be asked; null when it answered. */
+  /** Why the agent couldn't be asked; null when it answered. Only sockets
+   * the user added are listed when unreachable. */
   error: string | null;
-  /** $SSH_AUTH_SOCK: its path can change every login. */
-  per_session: boolean;
+  source: SocketSource;
 };
 
 export type State = {

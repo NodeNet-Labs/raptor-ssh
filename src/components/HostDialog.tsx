@@ -154,7 +154,7 @@ export function HostDialog({ entry, host, apply, onSaved, onClose }: Props) {
  * so it's the "Default agent" choice instead. */
 function agentChoices(entry: KeyEntry, host: Host | null): { path: string; label: string }[] {
   const choices = entry.sockets
-    .filter((socket) => !socket.per_session)
+    .filter((socket) => socket.source !== "shell")
     .map((socket) => ({ path: socket.path, label: `${socket.label} — ${socket.path}` }));
   const current = host?.socket_path;
   if (current && !choices.some((choice) => choice.path === current)) {

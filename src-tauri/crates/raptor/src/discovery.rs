@@ -5,6 +5,8 @@ use std::fs;
 use std::os::unix::fs::FileTypeExt;
 use std::path::{Path, PathBuf};
 
+use serde::Serialize;
+
 /// Sockets at a fixed place under the home directory. Paths for another OS
 /// simply don't exist, so one table serves macOS and Linux.
 const HOME_SOCKETS: &[(&str, &str)] = &[
@@ -43,13 +45,22 @@ const RUNTIME_DIR_SOCKETS: &[(&str, &str)] = &[
     ("GNOME Keyring", "gcr4/ssh"),
 ];
 
-/// The label of `$SSH_AUTH_SOCK`.
-pub const CURRENT_SHELL: &str = "Current shell";
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Source {
+    /// A known agent location, or one of ssh-agent's own folders.
+    BuiltIn,
+    /// `$SSH_AUTH_SOCK`, whose path can change every login.
+    Shell,
+    /// One of the settings' extra socket paths.
+    UserAdded,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Candidate {
     pub path: PathBuf,
     pub label: String,
+    pub source: Source,
 }
 
 /// The candidates that exist and are sockets, each real socket once. When
@@ -61,36 +72,38 @@ pub fn discover(
     extra_paths: &[PathBuf],
 ) -> Vec<Candidate> {
     let mut candidates = Vec::new();
-    let mut add = |label: &str, path: PathBuf| {
+    let mut add = |source: Source, label: &str, path: PathBuf| {
         candidates.push(Candidate {
             path,
             label: label.to_string(),
+            source,
         })
     };
     for (label, relative_path) in HOME_SOCKETS {
-        add(label, home.join(relative_path));
+        add(Source::BuiltIn, label, home.join(relative_path));
     }
     if let Some(runtime_dir) = env.get("XDG_RUNTIME_DIR") {
         for (label, relative_path) in RUNTIME_DIR_SOCKETS {
-            add(label, Path::new(runtime_dir).join(relative_path));
+            let path = Path::new(runtime_dir).join(relative_path);
+            add(Source::BuiltIn, label, path);
         }
     }
     // OpenSSH 10.1 moved ssh-agent's sockets from $TMPDIR/ssh-*/agent.* to
     // ~/.ssh/agent/.
     for path in entries_starting_with(&home.join(".ssh/agent"), "") {
-        add("ssh-agent", path);
+        add(Source::BuiltIn, "ssh-agent", path);
     }
     let temp_dir = env.get("TMPDIR").map_or("/tmp", String::as_str);
     for dir in entries_starting_with(Path::new(temp_dir), "ssh-") {
         for path in entries_starting_with(&dir, "agent.") {
-            add("ssh-agent", path);
+            add(Source::BuiltIn, "ssh-agent", path);
         }
     }
     if let Some(path) = env.get("SSH_AUTH_SOCK") {
-        add(CURRENT_SHELL, PathBuf::from(path));
+        add(Source::Shell, "Current shell", PathBuf::from(path));
     }
     for path in extra_paths {
-        add("Added by you", path.clone());
+        add(Source::UserAdded, "Added by you", path.clone());
     }
 
     let mut real_paths = HashSet::new();

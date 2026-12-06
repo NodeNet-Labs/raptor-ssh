@@ -4,17 +4,18 @@ use std::os::unix::fs::symlink;
 use std::os::unix::net::UnixListener;
 use std::path::Path;
 
-use raptor::discovery::{self, Candidate};
+use raptor::discovery::{self, Candidate, Source};
 
 fn listen(path: &Path) -> UnixListener {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     UnixListener::bind(path).unwrap()
 }
 
-fn candidate(label: &str, path: &Path) -> Candidate {
+fn candidate(source: Source, label: &str, path: &Path) -> Candidate {
     Candidate {
         label: label.to_string(),
         path: path.to_path_buf(),
+        source,
     }
 }
 
@@ -51,11 +52,11 @@ fn finds_each_socket_once_and_nothing_else() {
     assert_eq!(
         candidates,
         [
-            candidate("1Password", &one_password),
-            candidate("GNOME Keyring", &gcr),
-            candidate("ssh-agent", &new_ssh_agent),
-            candidate("ssh-agent", &old_ssh_agent),
-            candidate("Added by you", &custom),
+            candidate(Source::BuiltIn, "1Password", &one_password),
+            candidate(Source::BuiltIn, "GNOME Keyring", &gcr),
+            candidate(Source::BuiltIn, "ssh-agent", &new_ssh_agent),
+            candidate(Source::BuiltIn, "ssh-agent", &old_ssh_agent),
+            candidate(Source::UserAdded, "Added by you", &custom),
         ]
     );
 }

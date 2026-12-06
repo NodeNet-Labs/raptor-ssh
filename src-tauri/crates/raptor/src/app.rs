@@ -11,7 +11,7 @@ use std::time::Duration;
 use serde::Serialize;
 
 use crate::agent::{self, PublicKey};
-use crate::discovery::{self, Candidate};
+use crate::discovery::{self, Candidate, Source};
 use crate::settings::{self, Host, Key, Settings};
 use crate::sshconfig;
 
@@ -39,9 +39,7 @@ pub struct Socket {
     pub keys: Vec<PublicKey>,
     /// Why the agent couldn't be asked for its keys.
     pub error: Option<String>,
-    /// `$SSH_AUTH_SOCK`, whose path can change every login, so a host
-    /// shouldn't name it as its `IdentityAgent`.
-    pub per_session: bool,
+    pub source: Source,
 }
 
 pub struct App {
@@ -92,7 +90,12 @@ impl App {
                 .map(|path| self.expand_home(path))
                 .collect();
             let candidates = discovery::discover(&self.env, &self.home, &extra_paths);
-            state.sockets = check_sockets(candidates);
+            // A socket file often outlives its agent (an app that was quit, an
+            // old ssh-agent), so unreachable built-in ones are left out.
+            state.sockets = check_sockets(candidates)
+                .into_iter()
+                .filter(|socket| socket.error.is_none() || socket.source == Source::UserAdded)
+                .collect();
             (state.include_line, state.include_installed) =
                 include_status(&self.home, &state.settings);
             Ok(())
@@ -255,11 +258,11 @@ fn check_socket(candidate: Candidate) -> Socket {
         Err(e) => (Vec::new(), Some(e.to_string())),
     };
     Socket {
-        per_session: candidate.label == discovery::CURRENT_SHELL,
         path: candidate.path,
         label: candidate.label,
         keys,
         error,
+        source: candidate.source,
     }
 }
 

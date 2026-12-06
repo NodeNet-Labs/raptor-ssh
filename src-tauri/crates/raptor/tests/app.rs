@@ -1,7 +1,10 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
+use std::io::{Read, Write};
 use std::os::unix::fs::PermissionsExt;
+use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
+use std::thread;
 
 use raptor::app::App;
 use raptor::settings::{self, Host, Key, Settings};
@@ -112,4 +115,44 @@ fn unusable_settings_refuse_every_change_and_stay_untouched() {
     assert!(state.settings_error.is_some());
     assert!(state.settings.hosts.is_empty());
     assert_eq!(fs::read_to_string(&settings_path).unwrap(), "{ not json");
+}
+
+#[test]
+fn scan_hides_unreachable_built_in_agents_but_not_added_ones() {
+    let home = tempfile::tempdir().unwrap();
+    let (app, _) = open_app(home.path(), vec![]);
+    let running = home.path().join(".1password/agent.sock");
+    let quit = home.path().join(".bitwarden-ssh-agent.sock");
+    let added = home.path().join("mine.sock");
+    serve_empty_agent(&running);
+    leave_stale_socket(&quit);
+    leave_stale_socket(&added);
+    app.set_extra_socket_paths(vec![added.display().to_string()]);
+
+    let state = app.scan();
+
+    let found = |path: &Path| state.sockets.iter().find(|socket| socket.path == path);
+    assert!(found(&running).is_some_and(|socket| socket.error.is_none()));
+    assert!(found(&quit).is_none());
+    assert!(found(&added).is_some_and(|socket| socket.error.is_some()));
+}
+
+/// An agent at `path` that answers every request with no keys.
+fn serve_empty_agent(path: &Path) {
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let listener = UnixListener::bind(path).unwrap();
+    thread::spawn(move || {
+        for mut stream in listener.incoming().flatten() {
+            let mut request = [0; 5];
+            if stream.read_exact(&mut request).is_ok() {
+                // Length 5: IDENTITIES_ANSWER (12), then a key count of 0.
+                let _ = stream.write_all(&[0, 0, 0, 5, 12, 0, 0, 0, 0]);
+            }
+        }
+    });
+}
+
+/// A socket file with nothing listening, as an agent that quit leaves it.
+fn leave_stale_socket(path: &Path) {
+    drop(UnixListener::bind(path).unwrap());
 }
