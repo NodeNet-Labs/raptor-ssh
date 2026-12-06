@@ -1,10 +1,10 @@
-pub mod agent;
+mod agent;
 mod app;
 mod commands;
 mod fsutil;
-pub mod inventory;
-pub mod output;
-pub mod settings;
+mod inventory;
+mod output;
+mod settings;
 
 use tauri::{Manager, WindowEvent};
 
