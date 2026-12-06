@@ -51,6 +51,8 @@ pub struct App {
     generate_enabled: AtomicBool,
     /// Last failure writing the generated files.
     output_error: Mutex<Option<String>>,
+    /// Last failure saving the settings file; cleared by the next save.
+    save_error: Mutex<Option<String>>,
     /// Sent while the refresh lock is held, so events arrive in order.
     emit: EventSink,
 }
@@ -80,6 +82,7 @@ impl App {
             layout,
             generate_enabled: AtomicBool::new(generate_enabled),
             output_error: Mutex::new(None),
+            save_error: Mutex::new(None),
             emit,
         };
         // Recreate the files in case they were deleted by hand.
@@ -271,14 +274,21 @@ impl App {
     /// Caller must hold `refresh_lock`.
     fn apply(&self, fetched: Fetched) -> Snapshot {
         let snapshot = {
-            let (settings, saved) = self
+            let synced = self
                 .settings
                 .sync(|settings| inventory::update(settings, &fetched));
-            if saved {
+            *lock(&self.save_error) = synced.saved.err().map(|e| {
+                format!(
+                    "couldn't save settings: {e}. Raptor SSH will try again \
+                     on the next refresh."
+                )
+            });
+            if synced.changed {
                 // A key's comment or socket may have changed: regenerate.
-                self.generate(&settings);
+                self.generate(&synced.settings);
             }
-            self.snapshot_of(&settings, inventory::view(&settings, Some(&fetched)))
+            let inventory = inventory::view(&synced.settings, Some(&fetched));
+            self.snapshot_of(&synced.settings, inventory)
         };
         *lock(&self.live) = Live {
             fetched: Some(fetched),
@@ -295,6 +305,7 @@ impl App {
         f: impl FnOnce(&mut Settings) -> Result<(), settings::Error>,
     ) -> Result<(), String> {
         let settings = self.settings.update(f)?;
+        *lock(&self.save_error) = None;
         self.generate_enabled.store(true, Ordering::Relaxed);
         self.generate(&settings);
         Ok(())
@@ -313,9 +324,13 @@ impl App {
             .map(|e| format!("Couldn't write {}: {e}", layout.display(&layout.dir)));
     }
 
+    /// The UI shows one error; a failed save matters more than a failed
+    /// write of the generated files, which follow the in-memory settings.
     fn snapshot_of(&self, settings: &Settings, inventory: Inventory) -> Snapshot {
-        let output_error = lock(&self.output_error).clone();
-        snapshot::build(settings, inventory, self.layout.as_ref(), output_error)
+        let error = lock(&self.save_error)
+            .clone()
+            .or_else(|| lock(&self.output_error).clone());
+        snapshot::build(settings, inventory, self.layout.as_ref(), error)
     }
 
     /// A key to configure: the saved copy if configured, else the live one

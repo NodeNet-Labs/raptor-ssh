@@ -32,13 +32,13 @@ pub struct KeyCard {
     pub pub_path: Option<String>,
 }
 
-/// `layout` is `None` if the home folder is unknown; `output_error` is the
-/// last failure writing the generated files.
+/// `layout` is `None` if the home folder is unknown; `error` is the last
+/// failure saving the settings or writing the generated files.
 pub fn build(
     settings: &Settings,
     inventory: Inventory,
     layout: Option<&Layout>,
-    output_error: Option<String>,
+    error: Option<String>,
 ) -> Snapshot {
     let pub_path = |view: &KeyView| {
         let layout = layout?;
@@ -60,7 +60,7 @@ pub fn build(
         include_env_socket: settings.include_env_socket,
         refresh_on_launch: settings.refresh_on_launch,
         refresh_on_focus: settings.refresh_on_focus,
-        output: output_status(settings, layout, output_error),
+        output: output_status(settings, layout, error),
     }
 }
 

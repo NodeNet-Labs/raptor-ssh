@@ -2,6 +2,7 @@
 
 use std::io;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
 use super::{Error, LoadStatus, Settings};
@@ -17,6 +18,19 @@ pub struct SettingsStore {
     read_only: bool,
     /// A corrupt file was moved aside and the settings started fresh.
     recovered: bool,
+    /// The last save failed, so the file is behind the in-memory settings.
+    /// Only touched while the settings lock is held.
+    unsaved: AtomicBool,
+}
+
+/// What [`SettingsStore::sync`] did.
+pub struct Synced<'a> {
+    /// The settings, still locked.
+    pub settings: MutexGuard<'a, Settings>,
+    /// Whether the change function changed them.
+    pub changed: bool,
+    /// `Ok` if the file is up to date, including when nothing needed saving.
+    pub saved: io::Result<()>,
 }
 
 impl SettingsStore {
@@ -67,6 +81,7 @@ impl SettingsStore {
             warning,
             read_only,
             recovered: false,
+            unsaved: AtomicBool::new(false),
         }
     }
 
@@ -104,25 +119,29 @@ impl SettingsStore {
         edit(&mut next).map_err(|e| e.to_string())?;
         next.save(&self.path)
             .map_err(|e| format!("couldn't save settings: {e}"))?;
+        self.unsaved.store(false, Ordering::Relaxed);
         *settings = next;
         Ok(settings)
     }
 
     /// Change the settings in place with `f`, which returns whether it
-    /// changed anything, and save them if it did. A failed save is logged,
-    /// not returned. Returns the settings still locked, and whether they
-    /// were saved.
-    pub fn sync(&self, f: impl FnOnce(&mut Settings) -> bool) -> (MutexGuard<'_, Settings>, bool) {
+    /// changed anything, and save them if it did. The in-memory change is
+    /// kept even if the save fails; the save is retried on the next call.
+    pub fn sync(&self, f: impl FnOnce(&mut Settings) -> bool) -> Synced<'_> {
         let mut settings = self.lock();
         let changed = f(&mut settings);
-        let mut saved = false;
-        if changed && !self.read_only {
-            match settings.save(&self.path) {
-                Ok(()) => saved = true,
-                Err(e) => eprintln!("raptor-ssh: failed to save settings: {e}"),
-            }
+        let saved = if (changed || self.unsaved.load(Ordering::Relaxed)) && !self.read_only {
+            let saved = settings.save(&self.path);
+            self.unsaved.store(saved.is_err(), Ordering::Relaxed);
+            saved
+        } else {
+            Ok(())
+        };
+        Synced {
+            settings,
+            changed,
+            saved,
         }
-        (settings, saved)
     }
 
     /// Lock, ignoring poisoning: a panic elsewhere shouldn't brick the app.
@@ -169,5 +188,29 @@ mod tests {
         assert_eq!(result.err().as_deref(), Some("rejected"));
         assert!(!store.read(|s| s.hide_include_prompt));
         assert!(!path.exists());
+    }
+
+    #[test]
+    fn failed_save_is_retried_on_the_next_sync() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let store = SettingsStore::open(Ok(path.clone()));
+
+        // A directory where the file should be makes every save fail.
+        fs::create_dir(&path).unwrap();
+        let synced = store.sync(|s| {
+            s.hide_include_prompt = true;
+            true
+        });
+        assert!(synced.saved.is_err());
+        drop(synced);
+
+        fs::remove_dir(&path).unwrap();
+        assert!(store.sync(|_| false).saved.is_ok());
+        assert!(
+            fs::read_to_string(&path)
+                .unwrap()
+                .contains(r#""hide_include_prompt": true"#)
+        );
     }
 }

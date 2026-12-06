@@ -314,7 +314,7 @@ pub struct OutputStatus {
     pub include_line: String,
     /// `None` if `~/.ssh/config` couldn't be read.
     pub included: Option<bool>,
-    /// Last failure writing the generated files.
+    /// Last failure saving the settings or writing the generated files.
     pub error: Option<String>,
     pub hide_include_prompt: bool,
 }
