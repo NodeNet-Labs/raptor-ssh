@@ -109,16 +109,7 @@ impl Settings {
 mod tests {
     use super::*;
     use crate::agent::SshKey;
-    use crate::settings::testutil::{config, key, sample};
-    use std::sync::atomic::{AtomicU32, Ordering};
-
-    fn temp_dir() -> PathBuf {
-        static N: AtomicU32 = AtomicU32::new(0);
-        let n = N.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!("raptor-settings-{}-{n}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        dir
-    }
+    use crate::settings::testutil::{config, key, sample, temp_dir};
 
     #[test]
     fn missing_file_gives_defaults_without_writing() {

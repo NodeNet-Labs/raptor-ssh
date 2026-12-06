@@ -8,6 +8,7 @@
 //! them live in [`crate::sockets`] and [`crate::keys`].
 
 mod file;
+mod store;
 
 use std::collections::BTreeMap;
 use std::io;
@@ -18,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use crate::agent::SshKey;
 
 pub use file::LoadStatus;
+pub use store::SettingsStore;
 
 pub const CURRENT_VERSION: u32 = 1;
 
@@ -118,6 +120,16 @@ fn default_true() -> bool {
 #[cfg(test)]
 pub(crate) mod testutil {
     use super::*;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    /// A fresh directory path under the temp dir; not created.
+    pub fn temp_dir() -> PathBuf {
+        static N: AtomicU32 = AtomicU32::new(0);
+        let n = N.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("raptor-settings-{}-{n}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
 
     pub fn key(fp: &str) -> SshKey {
         SshKey {
