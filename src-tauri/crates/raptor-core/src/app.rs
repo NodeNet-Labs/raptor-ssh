@@ -20,8 +20,6 @@ pub struct App {
     state: Mutex<State>,
     /// Where the generated ssh files go; `None` if home is unknown.
     layout: Option<Layout>,
-    /// A problem loading the settings file, to show once at startup.
-    settings_warning: Option<String>,
 }
 
 struct State {
@@ -32,27 +30,27 @@ struct State {
 }
 
 impl App {
-    /// Fails only if the settings file can't be read or moved aside.
-    pub fn open(settings_path: PathBuf, layout: Option<Layout>) -> Result<Self, String> {
-        let (settings, settings_warning) = Settings::open(settings_path)?;
-        Ok(Self {
+    /// The app, and a problem loading the settings file to show the user
+    /// once. Fails only if the settings file can't be read or moved aside.
+    pub fn open(
+        settings_path: PathBuf,
+        layout: Option<Layout>,
+    ) -> Result<(Self, Option<String>), String> {
+        let (settings, warning) = Settings::open(settings_path)?;
+        let app = Self {
             state: Mutex::new(State {
                 settings,
                 fetched: None,
             }),
             layout,
-            settings_warning,
-        })
+        };
+        Ok((app, warning))
     }
 
     /// The current state, without contacting any agent.
     pub fn view(&self) -> AppView {
         let state = lock(&self.state);
         self.view_of(&state, None)
-    }
-
-    pub fn settings_warning(&self) -> Option<&str> {
-        self.settings_warning.as_deref()
     }
 
     /// Check all sockets, update the saved keys from what they report and
@@ -222,8 +220,8 @@ mod tests {
         fs::write(&settings_path, "{}").unwrap();
         fs::set_permissions(&settings_path, fs::Permissions::from_mode(0o000)).unwrap();
 
-        let app = App::open(settings_path.clone(), Some(Layout::new(home))).unwrap();
-        assert!(app.settings_warning().is_some());
+        let (app, warning) = App::open(settings_path.clone(), Some(Layout::new(home))).unwrap();
+        assert!(warning.is_some());
         assert!(app.set_prefs(Prefs::default()).is_ok());
         assert!(fs::read_to_string(&settings_path).is_ok());
         let backups = fs::read_dir(dir.path())
@@ -241,7 +239,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let home = dir.path().to_path_buf();
         let settings_path = home.join("settings.json");
-        let app = App::open(settings_path.clone(), Some(Layout::new(home))).unwrap();
+        let (app, _) = App::open(settings_path.clone(), Some(Layout::new(home))).unwrap();
 
         // A directory where the file should be makes the save fail.
         fs::create_dir(&settings_path).unwrap();
@@ -268,7 +266,7 @@ mod tests {
         )
         .unwrap();
 
-        let app = App::open(settings_path, Some(Layout::new(home.clone()))).unwrap();
+        let (app, _) = App::open(settings_path, Some(Layout::new(home.clone()))).unwrap();
         let json = serde_json::to_value(app.view()).unwrap();
 
         let key = &json["keys"][0];

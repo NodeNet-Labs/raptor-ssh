@@ -7,12 +7,16 @@ use tauri::{AppHandle, Manager, State};
 
 use raptor_core::{App, AppView, IncludeOutcome, KeyConfig, Layout, Prefs, Settings};
 
+/// A problem loading the settings file, to show once at startup.
+pub struct SettingsWarning(Option<String>);
+
 /// The app, with its settings and ssh files in their real locations.
-pub fn open_app() -> Result<App, String> {
+pub fn open_app() -> Result<(App, SettingsWarning), String> {
     let settings_path = Settings::default_path().ok_or(
         "Couldn't find your config folder, so Raptor SSH has nowhere to keep its settings.",
     )?;
-    App::open(settings_path, Layout::from_home_dir().ok())
+    let (app, warning) = App::open(settings_path, Layout::from_home_dir().ok())?;
+    Ok((app, SettingsWarning(warning)))
 }
 
 // Argument names are snake_case on the JS side too, matching the JSON shapes.
@@ -23,10 +27,9 @@ pub async fn get_view(app: AppHandle) -> Result<AppView, String> {
     blocking(app, |state| Ok(state.view())).await
 }
 
-/// A problem loading the settings file, to show once at startup.
 #[tauri::command(rename_all = "snake_case")]
-pub fn get_settings_warning(state: State<'_, App>) -> Option<String> {
-    state.settings_warning().map(str::to_owned)
+pub fn get_settings_warning(warning: State<'_, SettingsWarning>) -> Option<String> {
+    warning.0.clone()
 }
 
 #[tauri::command(rename_all = "snake_case")]

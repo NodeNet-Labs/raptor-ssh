@@ -7,7 +7,9 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            app.manage(commands::open_app()?);
+            let (raptor, warning) = commands::open_app()?;
+            app.manage(raptor);
+            app.manage(warning);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
