@@ -15,11 +15,10 @@ use std::fs;
 use std::io;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
-use crate::fsutil::{ensure_dir, write_atomic, write_if_changed};
+use crate::fsutil::{ensure_dir, unix_now, write_atomic, write_if_changed};
 use crate::settings::{ConfiguredKey, RESERVED_OPTIONS, Settings};
 
 const DIR_MODE: u32 = 0o700;
@@ -283,7 +282,7 @@ pub fn add_include(layout: &Layout) -> io::Result<IncludeOutcome> {
 
     let backup = match &existing {
         Some(_) => {
-            let backup = backup_path(&ssh_dir, now());
+            let backup = backup_path(&ssh_dir, unix_now());
             fs::copy(&target, &backup)?; // also copies permissions
             Some(backup)
         }
@@ -398,12 +397,6 @@ fn glob_match(pattern: &str, text: &str) -> bool {
     let p: Vec<char> = pattern.chars().collect();
     let t: Vec<char> = text.chars().collect();
     go(&p, &t)
-}
-
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs())
 }
 
 /// `YYYYMMDD-HHMMSS` in UTC.

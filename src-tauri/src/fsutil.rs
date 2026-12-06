@@ -1,9 +1,10 @@
-//! Small file and path helpers shared by settings, generated output and the app.
+//! Small file, path and time helpers shared by settings, generated output and the app.
 
 use std::fs;
 use std::io::{self, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Write via a temp file in the same directory, then rename over `path`, so
 /// readers never see a half-written file. `mode` sets the permissions.
@@ -59,6 +60,13 @@ pub fn expand_tilde(path: &str) -> PathBuf {
         (p, Some(home)) if p.starts_with("~/") => home.join(&p[2..]),
         (p, _) => PathBuf::from(p),
     }
+}
+
+/// Seconds since the Unix epoch; 0 if the clock is before it.
+pub fn unix_now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
 }
 
 #[cfg(test)]

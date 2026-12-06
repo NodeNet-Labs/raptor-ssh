@@ -10,11 +10,11 @@ use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::thread;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
 use crate::agent::{self, AgentSocket, SshKey};
+use crate::fsutil::unix_now;
 use crate::output::OutputStatus;
 use crate::settings::{KeyConfig, Settings};
 
@@ -182,7 +182,7 @@ pub fn fetch(socket: &AgentSocket) -> FetchOutcome {
 
 /// Check every target in parallel; total time is bounded by the slowest one.
 pub fn fetch_all(targets: Vec<Target>) -> Fetched {
-    let at = now();
+    let at = unix_now();
     let outcomes: Vec<FetchOutcome> = thread::scope(|scope| {
         let handles: Vec<_> = targets
             .iter()
@@ -374,12 +374,6 @@ fn status_of(outcome: &FetchOutcome) -> SocketStatus {
             message: message.clone(),
         },
     }
-}
-
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs())
 }
 
 #[cfg(test)]

@@ -4,12 +4,11 @@ use std::collections::HashSet;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Deserialize;
 
 use super::{CURRENT_VERSION, Settings, err};
-use crate::fsutil::{with_suffix, write_atomic};
+use crate::fsutil::{unix_now, with_suffix, write_atomic};
 
 /// How [`Settings::load`] found the file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,10 +47,7 @@ impl Settings {
         };
 
         let recover = |reason: String| -> io::Result<(Self, LoadStatus)> {
-            let secs = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map_or(0, |d| d.as_secs());
-            let backup = with_suffix(path, &format!(".bak-{secs}"));
+            let backup = with_suffix(path, &format!(".bak-{}", unix_now()));
             fs::rename(path, &backup)?;
             Ok((Self::default(), LoadStatus::Recovered { backup, reason }))
         };
