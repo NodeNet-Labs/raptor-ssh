@@ -213,7 +213,8 @@ pub fn ensure_include(main_config: &Path, include_path: &str) -> io::Result<bool
     Ok(true)
 }
 
-fn include_line(include_path: &str) -> String {
+/// The line [`ensure_include`] adds.
+pub fn include_line(include_path: &str) -> String {
     format!("Include \"{include_path}\"")
 }
 

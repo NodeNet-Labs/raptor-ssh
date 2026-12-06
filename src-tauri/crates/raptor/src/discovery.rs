@@ -43,6 +43,9 @@ const RUNTIME_DIR_SOCKETS: &[(&str, &str)] = &[
     ("GNOME Keyring", "gcr4/ssh"),
 ];
 
+/// The label of `$SSH_AUTH_SOCK`.
+pub const CURRENT_SHELL: &str = "Current shell";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Candidate {
     pub path: PathBuf,
@@ -55,7 +58,7 @@ pub struct Candidate {
 pub fn discover(
     env: &HashMap<String, String>,
     home: &Path,
-    extra_paths: &[String],
+    extra_paths: &[PathBuf],
 ) -> Vec<Candidate> {
     let mut candidates = Vec::new();
     let mut add = |label: &str, path: PathBuf| {
@@ -84,13 +87,10 @@ pub fn discover(
         }
     }
     if let Some(path) = env.get("SSH_AUTH_SOCK") {
-        add("Current shell", PathBuf::from(path));
+        add(CURRENT_SHELL, PathBuf::from(path));
     }
     for path in extra_paths {
-        let path = path
-            .strip_prefix("~/")
-            .map_or_else(|| PathBuf::from(path), |rest| home.join(rest));
-        add("Added by you", path);
+        add("Added by you", path.clone());
     }
 
     let mut real_paths = HashSet::new();

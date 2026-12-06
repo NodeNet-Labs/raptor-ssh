@@ -44,7 +44,7 @@ fn finds_each_socket_once_and_nothing_else() {
         ("TMPDIR".to_string(), temp_dir.display().to_string()),
         ("SSH_AUTH_SOCK".to_string(), auth_sock.display().to_string()),
     ]);
-    let extra_paths = ["~/c.sock".to_string(), "/no/such.sock".to_string()];
+    let extra_paths = [custom.clone(), "/no/such.sock".into()];
 
     let candidates = discovery::discover(&env, &home, &extra_paths);
 

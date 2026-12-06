@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD};
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 const REQUEST_IDENTITIES: u8 = 11;
@@ -15,7 +16,7 @@ const IDENTITIES_ANSWER: u8 = 12;
 /// Keeps a broken agent from making the app allocate gigabytes.
 const MAX_ANSWER_LENGTH: usize = 1024 * 1024;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PublicKey {
     /// `ssh-ed25519`, `ecdsa-sha2-nistp256`, …
     pub key_type: String,
