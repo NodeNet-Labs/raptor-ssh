@@ -5,8 +5,10 @@
 //! begins checking sockets and ends by sending [`AppEvent::Snapshot`] with
 //! the new [`Snapshot`]. Methods also return the snapshot directly.
 //!
-//! With the launch check off, the app starts from [`inventory::unchecked`]
+//! With the launch check off, the app starts from the saved state alone
 //! and contacts no agent until something asks for a refresh.
+
+mod snapshot;
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -16,9 +18,11 @@ use std::time::{Duration, Instant};
 
 use crate::agent::{AgentSocket, SshKey};
 use crate::fsutil::expand_tilde;
-use crate::inventory::{self, Fetched, Snapshot};
-use crate::output::{self, IncludeOutcome, Layout, OutputStatus};
+use crate::inventory::{self, Fetched, Inventory};
+use crate::output::{self, IncludeOutcome, Layout};
 use crate::settings::{self, KeyConfig, Settings, SettingsStore};
+
+pub use snapshot::Snapshot;
 
 /// Focus refreshes are skipped if the last refresh finished this recently.
 const FOCUS_DEBOUNCE: Duration = Duration::from_secs(2);
@@ -244,11 +248,9 @@ impl App {
 
     /// Caller must hold `refresh_lock`.
     fn apply_unchecked(&self) -> Snapshot {
-        let snapshot = self.settings.read(|settings| {
-            let mut snapshot = inventory::unchecked(settings);
-            self.annotate(&mut snapshot, settings);
-            snapshot
-        });
+        let snapshot = self
+            .settings
+            .read(|settings| self.snapshot_of(settings, inventory::view(settings, None)));
         *lock(&self.live) = Live {
             fetched: None,
             snapshot: Some(snapshot.clone()),
@@ -269,15 +271,14 @@ impl App {
     /// Caller must hold `refresh_lock`.
     fn apply(&self, fetched: Fetched) -> Snapshot {
         let snapshot = {
-            let (settings, mut snapshot, saved) = self
+            let (settings, saved) = self
                 .settings
-                .sync(|settings| inventory::merge(settings, &fetched));
+                .sync(|settings| inventory::update(settings, &fetched));
             if saved {
                 // A key's comment or socket may have changed: regenerate.
                 self.generate(&settings);
             }
-            self.annotate(&mut snapshot, &settings);
-            snapshot
+            self.snapshot_of(&settings, inventory::view(&settings, Some(&fetched)))
         };
         *lock(&self.live) = Live {
             fetched: Some(fetched),
@@ -312,31 +313,9 @@ impl App {
             .map(|e| format!("Couldn't write {}: {e}", layout.display(&layout.dir)));
     }
 
-    /// Fill in the parts of the snapshot that come from the generated files.
-    fn annotate(&self, snapshot: &mut Snapshot, settings: &Settings) {
-        let Some(layout) = &self.layout else {
-            snapshot.output = OutputStatus {
-                error: Some(
-                    "Couldn't find your home folder, so no ssh files can be written.".into(),
-                ),
-                hide_include_prompt: settings.hide_include_prompt,
-                ..Default::default()
-            };
-            return;
-        };
-        for view in &mut snapshot.keys {
-            view.pub_path = view
-                .config
-                .as_ref()
-                .map(|c| layout.display(&layout.pub_path(&c.file_stem())));
-        }
-        snapshot.output = OutputStatus {
-            config_path: layout.display(&layout.config_path()),
-            include_line: layout.include_line(),
-            included: output::include_status(layout),
-            error: lock(&self.output_error).clone(),
-            hide_include_prompt: settings.hide_include_prompt,
-        };
+    fn snapshot_of(&self, settings: &Settings, inventory: Inventory) -> Snapshot {
+        let output_error = lock(&self.output_error).clone();
+        snapshot::build(settings, inventory, self.layout.as_ref(), output_error)
     }
 
     /// A key to configure: the saved copy if configured, else the live one
@@ -352,6 +331,7 @@ impl App {
             .snapshot
             .iter()
             .flat_map(|snapshot| &snapshot.keys)
+            .map(|card| &card.view)
             .find(|k| k.key.fingerprint == fingerprint)
             .map(|k| (k.key.clone(), k.sockets.first().map(|s| s.path.clone())))
     }

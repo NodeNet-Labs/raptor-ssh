@@ -108,16 +108,13 @@ impl SettingsStore {
         Ok(settings)
     }
 
-    /// Change the settings in place with `f`, which returns a value and
-    /// whether it changed anything, and save them if it did. A failed save
-    /// is logged, not returned. Returns the settings still locked, `f`'s
-    /// value, and whether they were saved.
-    pub fn sync<T>(
-        &self,
-        f: impl FnOnce(&mut Settings) -> (T, bool),
-    ) -> (MutexGuard<'_, Settings>, T, bool) {
+    /// Change the settings in place with `f`, which returns whether it
+    /// changed anything, and save them if it did. A failed save is logged,
+    /// not returned. Returns the settings still locked, and whether they
+    /// were saved.
+    pub fn sync(&self, f: impl FnOnce(&mut Settings) -> bool) -> (MutexGuard<'_, Settings>, bool) {
         let mut settings = self.lock();
-        let (value, changed) = f(&mut settings);
+        let changed = f(&mut settings);
         let mut saved = false;
         if changed && !self.read_only {
             match settings.save(&self.path) {
@@ -125,7 +122,7 @@ impl SettingsStore {
                 Err(e) => eprintln!("raptor-ssh: failed to save settings: {e}"),
             }
         }
-        (settings, value, saved)
+        (settings, saved)
     }
 
     /// Lock, ignoring poisoning: a panic elsewhere shouldn't brick the app.

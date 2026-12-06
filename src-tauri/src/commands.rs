@@ -6,8 +6,7 @@ use std::path::PathBuf;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::app::{App, AppEvent};
-use crate::inventory::Snapshot;
+use crate::app::{App, AppEvent, Snapshot};
 use crate::output::{IncludeOutcome, Layout};
 use crate::settings::{KeyConfig, Settings};
 

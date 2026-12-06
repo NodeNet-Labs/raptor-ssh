@@ -15,7 +15,6 @@ use serde::Serialize;
 
 use crate::agent::{self, AgentSocket, SshKey};
 use crate::fsutil::unix_now;
-use crate::output::OutputStatus;
 use crate::settings::{KeyConfig, Settings};
 
 /// Why a socket is being checked.
@@ -64,25 +63,6 @@ pub struct Inventory {
     pub refreshed_at: Option<u64>,
 }
 
-/// Everything the UI needs to render.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-pub struct Snapshot {
-    pub sockets: Vec<SocketView>,
-    /// Configured keys (by name), then unconfigured live keys (in agent order).
-    pub keys: Vec<KeyView>,
-    /// Unix seconds of the last socket check; `None` if the agents haven't
-    /// been checked yet (see [`unchecked`]).
-    pub refreshed_at: Option<u64>,
-    /// Current value of the setting; the env socket is absent when false.
-    pub include_env_socket: bool,
-    /// Current values of the automatic refresh settings.
-    pub refresh_on_launch: bool,
-    pub refresh_on_focus: bool,
-    /// Generated files and `~/.ssh/config` status. Filled in by the app
-    /// layer after merging (default here).
-    pub output: OutputStatus,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SocketView {
     pub name: String,
@@ -125,9 +105,6 @@ pub struct KeyView {
     pub sockets: Vec<SocketRef>,
     /// For configured keys: the socket it was last seen on.
     pub last_seen: Option<SocketRef>,
-    /// For configured keys: `~/.ssh/raptor-ssh/keys/<name>.pub`. Filled in
-    /// by the app layer after merging.
-    pub pub_path: Option<String>,
 }
 
 /// Sockets to check: enabled saved sockets, then built-in locations not yet
@@ -278,7 +255,6 @@ pub fn view(settings: &Settings, fetched: Option<&Fetched>) -> Inventory {
             config: Some(configured.config.clone()),
             sockets: live_refs(&configured.key.fingerprint),
             last_seen: configured.last_socket.as_deref().map(socket_ref),
-            pub_path: None,
         })
         .collect();
     keys.sort_by_cached_key(|k| k.config.as_ref().map(|c| c.name.to_lowercase()));
@@ -290,7 +266,6 @@ pub fn view(settings: &Settings, fetched: Option<&Fetched>) -> Inventory {
                 config: None,
                 sockets: refs.clone(),
                 last_seen: None,
-                pub_path: None,
             }),
     );
 
@@ -298,29 +273,6 @@ pub fn view(settings: &Settings, fetched: Option<&Fetched>) -> Inventory {
         sockets,
         keys,
         refreshed_at: fetched.map(|f| f.at),
-    }
-}
-
-/// [`update`], then a [`Snapshot`] of the result.
-pub fn merge(settings: &mut Settings, fetched: &Fetched) -> (Snapshot, bool) {
-    let changed = update(settings, fetched);
-    (snapshot(settings, view(settings, Some(fetched))), changed)
-}
-
-/// A [`Snapshot`] of the saved state before any socket check.
-pub fn unchecked(settings: &Settings) -> Snapshot {
-    snapshot(settings, view(settings, None))
-}
-
-fn snapshot(settings: &Settings, inventory: Inventory) -> Snapshot {
-    Snapshot {
-        sockets: inventory.sockets,
-        keys: inventory.keys,
-        refreshed_at: inventory.refreshed_at,
-        include_env_socket: settings.include_env_socket,
-        refresh_on_launch: settings.refresh_on_launch,
-        refresh_on_focus: settings.refresh_on_focus,
-        output: OutputStatus::default(),
     }
 }
 
@@ -547,7 +499,8 @@ mod tests {
                 FetchOutcome::Offline,
             ),
         ]);
-        let (snap, changed) = merge(&mut s, &f);
+        let changed = update(&mut s, &f);
+        let snap = view(&s, Some(&f));
 
         assert!(changed);
         let saved: Vec<_> = s.sockets.iter().map(|e| e.socket.name.as_str()).collect();
@@ -563,7 +516,7 @@ mod tests {
         assert_eq!(snap.refreshed_at, Some(1_700_000_000));
 
         // A second identical merge changes nothing.
-        assert!(!merge(&mut s, &f).1);
+        assert!(!update(&mut s, &f));
     }
 
     #[test]
@@ -575,7 +528,8 @@ mod tests {
             Origin::Env,
             FetchOutcome::Offline,
         )]);
-        let (snap, changed) = merge(&mut s, &f);
+        let changed = update(&mut s, &f);
+        let snap = view(&s, Some(&f));
 
         assert!(!changed);
         let statuses: Vec<_> = snap
@@ -602,7 +556,8 @@ mod tests {
             Origin::Settings,
             FetchOutcome::Online(vec![key("x", Some("laptop"))]),
         )]);
-        let (snap, changed) = merge(&mut s, &f);
+        let changed = update(&mut s, &f);
+        let snap = view(&s, Some(&f));
 
         assert!(!changed);
         assert!(s.keys.is_empty());
@@ -624,7 +579,8 @@ mod tests {
             Origin::Settings,
             FetchOutcome::Offline,
         )]);
-        assert!(merge(&mut s, &offline).0.keys.is_empty());
+        update(&mut s, &offline);
+        assert!(super::view(&s, Some(&offline)).keys.is_empty());
     }
 
     #[test]
@@ -638,7 +594,8 @@ mod tests {
             Origin::Settings,
             FetchOutcome::Offline,
         )]);
-        let (snap, changed) = merge(&mut s, &f);
+        let changed = update(&mut s, &f);
+        let snap = view(&s, Some(&f));
 
         assert!(!changed);
         let view = &snap.keys[0];
@@ -658,7 +615,9 @@ mod tests {
         let mut s = Settings::default();
         s.configure_key(key("x", None), Some("/removed.sock".into()), config("Work"))
             .unwrap();
-        let (snap, _) = merge(&mut s, &fetched(vec![]));
+        let f = fetched(vec![]);
+        update(&mut s, &f);
+        let snap = view(&s, Some(&f));
         assert_eq!(
             snap.keys[0].last_seen.as_ref().unwrap().name,
             "/removed.sock"
@@ -688,13 +647,14 @@ mod tests {
                 FetchOutcome::Online(vec![key("x", Some("new"))]),
             ),
         ]);
-        let (snap, changed) = merge(&mut s, &f);
+        let changed = update(&mut s, &f);
+        let snap = view(&s, Some(&f));
 
         assert!(changed);
         assert_eq!(s.keys[0].key.comment.as_deref(), Some("new"));
         assert_eq!(s.keys[0].last_socket.as_deref(), Some(Path::new("/b.sock")));
         assert_eq!(snap.keys[0].sockets[0].name, "B");
-        assert!(!merge(&mut s, &f).1);
+        assert!(!update(&mut s, &f));
     }
 
     #[test]
@@ -714,7 +674,8 @@ mod tests {
                 FetchOutcome::Online(vec![key("x", None), key("y", None)]),
             ),
         ]);
-        let (snap, _) = merge(&mut s, &f);
+        update(&mut s, &f);
+        let snap = view(&s, Some(&f));
 
         assert_eq!(snap.keys.len(), 2);
         let names: Vec<_> = snap.keys[0]
@@ -740,7 +701,8 @@ mod tests {
             Origin::Settings,
             FetchOutcome::Online(vec![key("u2", None), key("1", None), key("u1", None)]),
         )]);
-        let (snap, _) = merge(&mut s, &f);
+        update(&mut s, &f);
+        let snap = view(&s, Some(&f));
 
         let order: Vec<_> = snap
             .keys
@@ -761,31 +723,25 @@ mod tests {
             Origin::Settings,
             FetchOutcome::Online(vec![]),
         )]);
-        let json = serde_json::to_value(merge(&mut s, &f).0).unwrap();
+        update(&mut s, &f);
+        let json = serde_json::to_value(view(&s, Some(&f))).unwrap();
         assert_eq!(
             json["sockets"][0]["status"],
             serde_json::json!({ "state": "online", "keys": 0 })
         );
         assert_eq!(json["sockets"][0]["builtin"], false);
         assert_eq!(json["refreshed_at"], 1_700_000_000);
-        assert_eq!(json["include_env_socket"], true);
-        assert_eq!(json["refresh_on_launch"], true);
-        assert_eq!(json["refresh_on_focus"], false);
     }
 
     #[test]
     fn unchecked_snapshot_shows_saved_state_only() {
         let mut s = settings_with(&[sock("A", "/a.sock"), sock("B", "/b.sock")]);
         s.set_socket_enabled(Path::new("/b.sock"), false).unwrap();
-        s.refresh_on_focus = true;
         s.configure_key(key("x", None), Some("/a.sock".into()), config("Work"))
             .unwrap();
-        let before = s.clone();
 
-        let snap = unchecked(&s);
-        assert_eq!(s, before);
+        let snap = view(&s, None);
         assert_eq!(snap.refreshed_at, None);
-        assert!(snap.refresh_on_focus);
         assert_eq!(snap.sockets[0].status, SocketStatus::Unchecked);
         assert_eq!(snap.sockets[1].status, SocketStatus::Disabled);
         assert_eq!(snap.keys.len(), 1);
