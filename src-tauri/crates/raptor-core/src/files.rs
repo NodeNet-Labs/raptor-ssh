@@ -48,20 +48,21 @@ pub fn mode_of(path: &Path) -> io::Result<u32> {
     Ok(fs::metadata(path)?.permissions().mode() & 0o7777)
 }
 
+/// Windows has no permission bits: files get the ACLs of the folder they are
+/// created in, which under the user's profile is private already. The 0 is
+/// only ever passed back to [`set_mode`], which ignores it.
+#[cfg(windows)]
+pub fn mode_of(_path: &Path) -> io::Result<u32> {
+    Ok(0)
+}
+
 #[cfg(unix)]
 fn set_mode(path: &Path, mode: u32) -> io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     fs::set_permissions(path, fs::Permissions::from_mode(mode))
 }
 
-/// Windows has no permission bits: files get the ACLs of the folder they are
-/// created in, which under the user's profile is private already.
-#[cfg(not(unix))]
-pub fn mode_of(_path: &Path) -> io::Result<u32> {
-    Ok(0)
-}
-
-#[cfg(not(unix))]
+#[cfg(windows)]
 fn set_mode(_path: &Path, _mode: u32) -> io::Result<()> {
     Ok(())
 }

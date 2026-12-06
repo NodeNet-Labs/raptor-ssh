@@ -64,10 +64,14 @@ impl Layout {
         self.home.join(".ssh").join("config")
     }
 
-    /// `~/…` for paths under home, otherwise the full path.
+    /// `~/…` for paths under home, otherwise the full path. The part under
+    /// home always uses `/`, so Windows doesn't get `~/.ssh\raptor-ssh`.
     pub fn display(&self, path: &Path) -> String {
         match path.strip_prefix(&self.home) {
-            Ok(rel) => format!("~/{}", rel.display()),
+            Ok(rel) => {
+                let parts: Vec<_> = rel.iter().map(|part| part.to_string_lossy()).collect();
+                format!("~/{}", parts.join("/"))
+            }
             Err(_) => path.display().to_string(),
         }
     }

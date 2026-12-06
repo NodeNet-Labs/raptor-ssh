@@ -29,8 +29,9 @@ fn request_identities(path: &Path) -> io::Result<Vec<(Vec<u8>, String)>> {
 }
 
 /// A pipe opened as a file has no timeouts, so the request runs on its own
-/// thread and is abandoned if the agent doesn't answer in time. The thread
-/// ends once the agent answers or closes the pipe.
+/// thread and is abandoned if the agent doesn't answer in time. An agent that
+/// never answers keeps that thread blocked for as long as the app runs, one
+/// per check; accepted, since agents answer or close the pipe in practice.
 #[cfg(windows)]
 fn request_identities(path: &Path) -> io::Result<Vec<(Vec<u8>, String)>> {
     let path = path.to_owned();

@@ -7,7 +7,8 @@ them and give them ssh_config settings, and generates
 `Include` from `~/.ssh/config`. Only public keys are ever read. See README.md
 and TECH.md for the product side.
 
-Targets macOS and Linux today; Windows is being made possible (see below).
+Targets macOS and Linux. Windows code paths exist (agent pipe, built-in
+location, file permissions) but have never been compiled or run on Windows.
 
 ## Layout
 
@@ -27,7 +28,7 @@ Dependencies point one way: `raptor-agents` ← `raptor-core` ← the Tauri crat
 - `protocol`: the ssh-agent wire format (request identities, parse answer).
 - `locations`: `AgentSocket` and the built-in locations per OS
   (`cfg(target_os)` tables).
-- `transport`: `fetch_keys(path)`. One file per OS family:
+- `transport`: `fetch_keys(path)`, with one `cfg`'d function per OS family:
   Unix sockets on macOS/Linux, the named pipe on Windows. This is the only
   place that knows how an agent is reached.
 
@@ -66,7 +67,8 @@ cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
-Windows compile check (needs `rustup target add x86_64-pc-windows-gnu`):
+Windows compile check of the library code (needs
+`rustup target add x86_64-pc-windows-gnu`; the tests are Unix-only):
 ```
 cargo check -p raptor-core --target x86_64-pc-windows-gnu
 ```
