@@ -16,6 +16,13 @@ pub(super) enum LoadStatus {
     Loaded,
     /// No file yet; defaults were returned and nothing was written.
     Missing,
+    /// Some hand-edited entries broke the rules and were left out; the UI
+    /// should show `dropped`. The file as it was is copied to `backup`, since
+    /// the next save drops them from it too.
+    Repaired {
+        dropped: Vec<String>,
+        backup: PathBuf,
+    },
     /// The file could not be parsed. It was moved to `backup` and defaults
     /// were returned; the UI should show `reason`.
     Recovered {
@@ -73,8 +80,17 @@ impl Settings {
 
         match Self::deserialize(value) {
             Ok(mut settings) => {
+                // Before the key replay, which would let a duplicate overwrite
+                // the first entry instead of being dropped.
                 settings.dedupe();
-                Ok((settings, LoadStatus::Loaded))
+                let mut dropped = settings.drop_invalid_sockets();
+                dropped.extend(settings.drop_invalid_keys());
+                if dropped.is_empty() {
+                    return Ok((settings, LoadStatus::Loaded));
+                }
+                let backup = with_suffix(path, &format!(".bak-{}", unix_now()));
+                fs::copy(path, &backup)?;
+                Ok((settings, LoadStatus::Repaired { dropped, backup }))
             }
             Err(e) => recover(e.to_string()),
         }
@@ -91,7 +107,7 @@ impl Settings {
     }
 
     /// Drop duplicate socket paths and key fingerprints (first one wins), in
-    /// case the file was edited by hand.
+    /// case the file was edited by hand. Silent: no warning and no backup.
     fn dedupe(&mut self) {
         let mut paths = HashSet::new();
         self.sockets.retain(|s| paths.insert(s.socket.path.clone()));
@@ -212,5 +228,56 @@ mod tests {
         let (loaded, _) = Settings::load(&path).unwrap();
         assert_eq!(loaded.sockets.len(), 1);
         assert_eq!(loaded.keys.len(), 1);
+    }
+
+    #[test]
+    fn invalid_hand_edited_entries_are_dropped_on_load() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let key = |fp: &str, name: &str, host: &str, options: serde_json::Value| {
+            serde_json::json!({
+                "key": { "algorithm": "ssh-ed25519", "public_key": "AAAA",
+                         "fingerprint": format!("SHA256:{fp}"), "comment": null },
+                "name": name, "host": host, "options": options,
+            })
+        };
+        let no_options = serde_json::json!({});
+        let contents = serde_json::json!({
+            "sockets": [
+                { "name": "Good", "path": "/tmp/good.sock" },
+                { "name": "Relative", "path": "relative.sock" },
+                { "name": "Bell\u{7}", "path": "/tmp/bell.sock" },
+                { "name": "Quote", "path": "/tmp/a\"b.sock" },
+            ],
+            "keys": [
+                key("a", "Work", "work", no_options.clone()),
+                key("b", "work", "other", no_options.clone()),
+                key("c", "Injected", "x\nHost *", no_options),
+                key("d", "Reserved", "reserved", serde_json::json!({ "IdentitiesOnly": "no" })),
+                key("e", "Newline", "newline", serde_json::json!({ "ProxyCommand": "a\nHost *" })),
+                key("f\nHost *", "Fingerprint", "fingerprint", serde_json::json!({})),
+            ],
+        })
+        .to_string();
+        fs::write(&path, &contents).unwrap();
+
+        let (settings, status) = Settings::load(&path).unwrap();
+        let LoadStatus::Repaired { dropped, backup } = status else {
+            panic!("expected Repaired, got {status:?}");
+        };
+        assert!(!dropped.is_empty());
+        assert_eq!(fs::read_to_string(backup).unwrap(), contents);
+        let sockets: Vec<_> = settings
+            .sockets
+            .iter()
+            .map(|s| s.socket.name.as_str())
+            .collect();
+        assert_eq!(sockets, ["Good"]);
+        let keys: Vec<_> = settings
+            .keys
+            .iter()
+            .map(|k| k.config.name.as_str())
+            .collect();
+        assert_eq!(keys, ["Work"]);
     }
 }

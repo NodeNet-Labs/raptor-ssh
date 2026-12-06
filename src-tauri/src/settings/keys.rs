@@ -8,7 +8,7 @@ use crate::settings::{ConfiguredKey, Error, KeyConfig, Settings};
 
 /// ssh_config keywords (lowercase) that have a dedicated field or are always
 /// written by the app, so they may not be set through [`KeyConfig::options`].
-pub const RESERVED_OPTIONS: &[&str] = &[
+const RESERVED_OPTIONS: &[&str] = &[
     "host",
     "match",
     "hostname",
@@ -38,6 +38,11 @@ impl Settings {
         last_socket: Option<PathBuf>,
         mut config: KeyConfig,
     ) -> Result<(), Error> {
+        if !is_token(&key.fingerprint) {
+            return Err(Error::Invalid(
+                "key fingerprint must be a single word".into(),
+            ));
+        }
         config.normalize();
         config.validate()?;
 
@@ -76,6 +81,22 @@ impl Settings {
             }),
         }
         Ok(())
+    }
+
+    /// Drop keys that break the rules [`configure_key`](Self::configure_key)
+    /// enforces, as a hand-edited file can, by configuring each one again in
+    /// order. Returns why each was dropped.
+    pub(super) fn drop_invalid_keys(&mut self) -> Vec<String> {
+        let mut dropped = Vec::new();
+        for configured in std::mem::take(&mut self.keys) {
+            let name = configured.config.name.clone();
+            if let Err(e) =
+                self.configure_key(configured.key, configured.last_socket, configured.config)
+            {
+                dropped.push(format!("key {name:?}: {e}"));
+            }
+        }
+        dropped
     }
 
     pub fn unconfigure_key(&mut self, fingerprint: &str) -> Result<(), Error> {

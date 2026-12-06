@@ -53,6 +53,19 @@ impl SettingsStore {
             Ok((settings, LoadStatus::Loaded | LoadStatus::Missing)) => {
                 Self::new(path, settings, None, false)
             }
+            Ok((settings, LoadStatus::Repaired { dropped, backup })) => {
+                let warning = format!(
+                    "Some entries in your settings file were invalid and were left out: {}. \
+                     The file as it was is copied to {}.",
+                    dropped.join("; "),
+                    backup.display()
+                );
+                // Save the repaired settings on the next sync, so the backup
+                // and the warning happen once rather than on every launch.
+                let store = Self::new(path, settings, Some(warning), false);
+                store.unsaved.store(true, Ordering::Relaxed);
+                store
+            }
             Ok((settings, LoadStatus::Recovered { backup, reason })) => {
                 let warning = format!(
                     "Your settings file couldn't be read ({reason}). It was moved to {} \

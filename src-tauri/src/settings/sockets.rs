@@ -93,6 +93,21 @@ impl Settings {
         Ok(())
     }
 
+    /// Drop sockets that break the rules [`add_socket`](Self::add_socket)
+    /// enforces, as a hand-edited file can. Returns why each was dropped.
+    pub(super) fn drop_invalid_sockets(&mut self) -> Vec<String> {
+        let mut dropped = Vec::new();
+        self.sockets
+            .retain(|entry| match validate_socket(&entry.socket) {
+                Ok(()) => true,
+                Err(e) => {
+                    dropped.push(format!("socket {:?}: {e}", entry.socket.name));
+                    false
+                }
+            });
+        dropped
+    }
+
     fn socket_mut(&mut self, path: &Path) -> Result<&mut SocketEntry, Error> {
         self.sockets
             .iter_mut()
@@ -105,8 +120,21 @@ fn validate_socket(socket: &AgentSocket) -> Result<(), Error> {
     if socket.name.trim().is_empty() {
         return Err(Error::Invalid("socket name must not be empty".into()));
     }
+    if socket.name.chars().any(char::is_control) {
+        return Err(Error::Invalid("socket name must be a single line".into()));
+    }
     if !socket.path.is_absolute() {
         return Err(Error::Invalid("socket path must be absolute".into()));
+    }
+    // The path is written quoted into the ssh config.
+    if socket
+        .path
+        .to_string_lossy()
+        .contains(|c: char| c == '"' || c.is_control())
+    {
+        return Err(Error::Invalid(
+            "socket path must not contain quotes or control characters".into(),
+        ));
     }
     Ok(())
 }

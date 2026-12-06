@@ -23,7 +23,6 @@ use serde::{Deserialize, Serialize};
 use crate::agent::{AgentSocket, SshKey};
 
 use file::LoadStatus;
-pub use keys::RESERVED_OPTIONS;
 pub use store::SettingsStore;
 
 pub const CURRENT_VERSION: u32 = 1;

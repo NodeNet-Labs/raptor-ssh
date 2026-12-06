@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use crate::fsutil::{ensure_dir, unix_now, write_atomic, write_if_changed};
-use crate::settings::{ConfiguredKey, RESERVED_OPTIONS, Settings};
+use crate::settings::{ConfiguredKey, Settings};
 
 const DIR_MODE: u32 = 0o700;
 const CONFIG_MODE: u32 = 0o600;
@@ -109,11 +109,7 @@ pub fn render(settings: &Settings, layout: &Layout) -> Rendered {
         keys.insert(stem.clone(), pub_line);
 
         config.push('\n');
-        config.push_str(&format!(
-            "# {} ({})\n",
-            single_line(&c.name),
-            entry.key.fingerprint
-        ));
+        config.push_str(&format!("# {} ({})\n", c.name, entry.key.fingerprint));
         config.push_str(&format!("Host {}\n", c.host));
         if let Some(hostname) = &c.hostname {
             config.push_str(&format!("  HostName {hostname}\n"));
@@ -139,12 +135,6 @@ pub fn render(settings: &Settings, layout: &Layout) -> Rendered {
             ));
         }
         for (key, value) in &c.options {
-            // Validated on save; re-checked here in case the file was edited by hand.
-            if RESERVED_OPTIONS.contains(&key.to_ascii_lowercase().as_str())
-                || value.contains(['\n', '\r'])
-            {
-                continue;
-            }
             config.push_str(&format!("  {key} {value}\n"));
         }
     }
@@ -331,12 +321,6 @@ fn quote(s: &str) -> String {
     }
 }
 
-fn single_line(s: &str) -> String {
-    s.chars()
-        .map(|c| if c.is_control() { ' ' } else { c })
-        .collect()
-}
-
 /// Split ssh_config arguments on whitespace, honouring double quotes.
 fn split_args(s: &str) -> Vec<String> {
     let mut args = Vec::new();
@@ -415,7 +399,7 @@ mod tests {
     use super::*;
     use crate::agent::AgentSocket;
     use crate::settings::KeyConfig;
-    use crate::settings::testutil::key;
+    use crate::settings::testutil::{config, key};
     use std::os::unix::fs::symlink;
 
     fn layout() -> Layout {
@@ -530,33 +514,13 @@ Host github-work
     }
 
     #[test]
-    fn hand_edited_values_cannot_inject_lines() {
+    fn agent_comments_cannot_inject_lines() {
         let mut s = Settings::default();
-        s.configure_key(
-            key("x", Some("evil\nHost *")),
-            None,
-            KeyConfig {
-                name: "X".into(),
-                host: "x".into(),
-                ..Default::default()
-            },
-        )
-        .unwrap();
-        // Bypass validation, as a hand-edited settings file would.
-        s.keys[0].config.name = "Name\nHost *".into();
-        s.keys[0]
-            .config
-            .options
-            .insert("IdentitiesOnly".into(), "no".into());
-        s.keys[0]
-            .config
-            .options
-            .insert("ProxyCommand".into(), "a\nHost *".into());
+        s.configure_key(key("x", Some("evil\nHost *")), None, config("X", "x"))
+            .unwrap();
 
         let rendered = render(&s, &layout());
-        assert!(!rendered.config.contains("\nHost *"), "{}", rendered.config);
-        assert!(!rendered.config.contains("IdentitiesOnly no"));
-        assert_eq!(rendered.keys["name-host"], "ssh-ed25519 AAAAx evilHost *\n");
+        assert_eq!(rendered.keys["x"], "ssh-ed25519 AAAAx evilHost *\n");
     }
 
     #[test]
