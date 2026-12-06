@@ -7,10 +7,8 @@
 mod key;
 mod locations;
 mod protocol;
-#[cfg(unix)]
 mod socket;
 
 pub use key::SshKey;
 pub use locations::AgentSocket;
-#[cfg(unix)]
 pub use socket::fetch_keys;
