@@ -13,12 +13,11 @@
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::io;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::fsutil::{ensure_dir, unix_now, write_atomic, write_if_changed};
+use crate::fsutil::{ensure_dir, mode_of, unix_now, write_atomic, write_if_changed};
 use crate::settings::{ConfiguredKey, Settings};
 
 const DIR_MODE: u32 = 0o700;
@@ -269,7 +268,7 @@ pub fn add_include(layout: &Layout) -> io::Result<IncludeOutcome> {
 
     let mut content = format!("# Added by Raptor SSH\n{}\n\n", layout.include_line()).into_bytes();
     let mode = match &existing {
-        Some(_) => fs::metadata(&target)?.permissions().mode() & 0o7777,
+        Some(_) => mode_of(&target)?,
         None => CONFIG_MODE,
     };
     if let Some(bytes) = existing {
@@ -408,7 +407,7 @@ mod tests {
     use crate::settings::KeyConfig;
     use crate::settings::testutil::{config, key};
     use raptor_agents::AgentSocket;
-    use std::os::unix::fs::symlink;
+    use std::os::unix::fs::{PermissionsExt, symlink};
 
     fn layout() -> Layout {
         Layout::new(PathBuf::from("/Users/me"))

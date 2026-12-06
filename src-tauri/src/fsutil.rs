@@ -2,7 +2,6 @@
 
 use std::fs;
 use std::io::{self, Write};
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -13,7 +12,7 @@ pub fn write_atomic(path: &Path, bytes: &[u8], mode: Option<u32>) -> io::Result<
     let result = (|| {
         let mut file = fs::File::create(&tmp)?;
         if let Some(mode) = mode {
-            file.set_permissions(fs::Permissions::from_mode(mode))?;
+            set_mode(&tmp, mode)?;
         }
         file.write_all(bytes)?;
         file.sync_all()?;
@@ -39,7 +38,32 @@ pub fn write_if_changed(path: &Path, bytes: &[u8], mode: u32) -> io::Result<()> 
 /// Create `dir` (and parents) if needed and set its permissions.
 pub fn ensure_dir(dir: &Path, mode: u32) -> io::Result<()> {
     fs::create_dir_all(dir)?;
-    fs::set_permissions(dir, fs::Permissions::from_mode(mode))
+    set_mode(dir, mode)
+}
+
+/// The permission bits of `path`, to give a file that replaces it.
+#[cfg(unix)]
+pub fn mode_of(path: &Path) -> io::Result<u32> {
+    use std::os::unix::fs::PermissionsExt;
+    Ok(fs::metadata(path)?.permissions().mode() & 0o7777)
+}
+
+#[cfg(unix)]
+fn set_mode(path: &Path, mode: u32) -> io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(path, fs::Permissions::from_mode(mode))
+}
+
+/// Windows has no permission bits: files get the ACLs of the folder they are
+/// created in, which under the user's profile is private already.
+#[cfg(not(unix))]
+pub fn mode_of(_path: &Path) -> io::Result<u32> {
+    Ok(0)
+}
+
+#[cfg(not(unix))]
+fn set_mode(_path: &Path, _mode: u32) -> io::Result<()> {
+    Ok(())
 }
 
 pub fn with_suffix(path: &Path, suffix: &str) -> PathBuf {

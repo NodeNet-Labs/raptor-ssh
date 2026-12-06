@@ -1,4 +1,5 @@
-//! Talking to SSH agents (password managers) over their Unix sockets.
+//! Talking to SSH agents (password managers) over their Unix sockets, or the named pipe
+//! on Windows.
 //!
 //! - [`SshKey`]: a public key as reported by an agent, with its fingerprint.
 //! - [`AgentSocket`]: where an agent listens, and the built-in locations.
@@ -7,8 +8,8 @@
 mod key;
 mod locations;
 mod protocol;
-mod socket;
+mod transport;
 
 pub use key::SshKey;
 pub use locations::AgentSocket;
-pub use socket::fetch_keys;
+pub use transport::fetch_keys;

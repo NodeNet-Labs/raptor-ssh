@@ -33,11 +33,18 @@ const DEFAULT_PATHS: &[(&str, &str)] = &[
     ),
 ];
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(unix, not(target_os = "macos")))]
 const DEFAULT_PATHS: &[(&str, &str)] = &[
     ("1Password", ".1password/agent.sock"),
     ("Bitwarden", ".bitwarden-ssh-agent.sock"),
 ];
+
+/// Bitwarden, 1Password and Proton Pass all serve the Windows OpenSSH
+/// agent's pipe (with that service turned off), so there is one location and
+/// no telling which of them is answering. An absolute path: joining it to the
+/// home directory leaves it as is.
+#[cfg(windows)]
+const DEFAULT_PATHS: &[(&str, &str)] = &[("SSH agent pipe", r"\\.\pipe\openssh-ssh-agent")];
 
 impl AgentSocket {
     pub fn new(name: impl Into<String>, path: impl Into<PathBuf>) -> Self {

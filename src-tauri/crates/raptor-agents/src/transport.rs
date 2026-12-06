@@ -1,32 +1,57 @@
+//! Reaching an agent: a Unix socket on macOS and Linux, a named pipe on
+//! Windows.
+
 use std::io;
-use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::Duration;
 
 use crate::SshKey;
 use crate::protocol;
 
-/// How long to wait on a socket before treating the agent as hung.
+/// How long to wait on an agent before treating it as hung.
 const IO_TIMEOUT: Duration = Duration::from_secs(2);
 
-/// Ask the agent at `path` for its public keys. Always goes to the socket;
+/// Ask the agent at `path` for its public keys. Always goes to the agent;
 /// never cached.
 pub fn fetch_keys(path: &Path) -> io::Result<Vec<SshKey>> {
-    let mut stream = connect(path)?;
-    protocol::request_identities(&mut stream)?
+    request_identities(path)?
         .into_iter()
         .map(|(blob, comment)| SshKey::from_blob(&blob, &comment))
         .collect()
 }
 
-fn connect(path: &Path) -> io::Result<UnixStream> {
-    let stream = UnixStream::connect(path)?;
+#[cfg(unix)]
+fn request_identities(path: &Path) -> io::Result<Vec<(Vec<u8>, String)>> {
+    let mut stream = std::os::unix::net::UnixStream::connect(path)?;
     stream.set_read_timeout(Some(IO_TIMEOUT))?;
     stream.set_write_timeout(Some(IO_TIMEOUT))?;
-    Ok(stream)
+    protocol::request_identities(&mut stream)
 }
 
-#[cfg(test)]
+/// A pipe opened as a file has no timeouts, so the request runs on its own
+/// thread and is abandoned if the agent doesn't answer in time. The thread
+/// ends once the agent answers or closes the pipe.
+#[cfg(windows)]
+fn request_identities(path: &Path) -> io::Result<Vec<(Vec<u8>, String)>> {
+    let path = path.to_owned();
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let answer = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&path)
+            .and_then(|mut pipe| protocol::request_identities(&mut pipe));
+        let _ = sender.send(answer);
+    });
+    receiver.recv_timeout(IO_TIMEOUT).unwrap_or_else(|_| {
+        Err(io::Error::new(
+            io::ErrorKind::TimedOut,
+            "the agent didn't answer in time",
+        ))
+    })
+}
+
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use crate::protocol::testutil::{frame, identities_answer, put_string};
