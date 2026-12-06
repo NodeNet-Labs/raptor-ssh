@@ -2,13 +2,13 @@
 //!
 //! Every refresh (launch and window focus when enabled in the settings, the
 //! Refresh button, socket edits) sends [`AppEvent::RefreshStarted`] when it
-//! begins checking sockets and ends by sending [`AppEvent::Snapshot`] with
-//! the new [`Snapshot`]. Methods also return the snapshot directly.
+//! begins checking sockets and ends by sending [`AppEvent::View`] with
+//! the new [`AppView`]. Methods also return the view directly.
 //!
 //! With the launch check off, the app starts from the saved state alone
 //! and contacts no agent until something asks for a refresh.
 
-mod snapshot;
+mod view;
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -21,16 +21,16 @@ use crate::output::{self, IncludeOutcome, Layout};
 use crate::settings::{self, KeyConfig, Settings, SettingsStore};
 use raptor_agents::{AgentSocket, SshKey};
 
-pub use snapshot::Snapshot;
+pub use view::AppView;
 
 /// Focus refreshes are skipped if the last refresh finished this recently.
 const FOCUS_DEBOUNCE: Duration = Duration::from_secs(2);
 
 pub enum AppEvent<'a> {
     /// A socket check began (not sent for re-merges); the next
-    /// [`AppEvent::Snapshot`] marks its end.
+    /// [`AppEvent::View`] marks its end.
     RefreshStarted,
-    Snapshot(&'a Snapshot),
+    View(&'a AppView),
 }
 
 pub type EventSink = Box<dyn Fn(AppEvent<'_>) + Send + Sync>;
@@ -57,9 +57,9 @@ struct Live {
     /// Last socket check results, re-used when only key settings change.
     /// `None` until the first check.
     fetched: Option<Fetched>,
-    /// `None` until the launch refresh finishes (or the unchecked snapshot
+    /// `None` until the launch refresh finishes (or the unchecked view
     /// is shown), so the UI can tell "loading" from "not checked".
-    snapshot: Option<Snapshot>,
+    view: Option<AppView>,
 }
 
 impl App {
@@ -84,8 +84,8 @@ impl App {
     }
 
     /// `None` while the launch refresh is still running.
-    pub fn snapshot(&self) -> Option<Snapshot> {
-        lock(&self.live).snapshot.clone()
+    pub fn view(&self) -> Option<AppView> {
+        lock(&self.live).view.clone()
     }
 
     /// A problem loading the settings file, to show once at startup.
@@ -102,11 +102,11 @@ impl App {
     }
 
     /// Check all sockets, merge, save if needed, store and emit. Blocking.
-    pub fn refresh(&self) -> Snapshot {
+    pub fn refresh(&self) -> AppView {
         let mut last = lock(&self.refresh_lock);
-        let snapshot = self.fetch_and_apply();
+        let view = self.fetch_and_apply();
         *last = Some(Instant::now());
-        snapshot
+        view
     }
 
     /// Refresh unless one is running or one finished within [`FOCUS_DEBOUNCE`].
@@ -126,7 +126,7 @@ impl App {
     /// Re-merge the last socket results without touching the sockets; used
     /// after key and app settings change, so the UI updates instantly. If
     /// the agents haven't been checked yet, they still aren't.
-    fn remerge(&self) -> Snapshot {
+    fn remerge(&self) -> AppView {
         let _guard = lock(&self.refresh_lock);
         let fetched = lock(&self.live).fetched.clone();
         match fetched {
@@ -145,10 +145,10 @@ impl App {
     // ---- edits ----
     //
     // Each saves the settings, regenerates the ssh files and returns the new
-    // snapshot. Socket changes check the agents again; the rest re-merge.
+    // view. Socket changes check the agents again; the rest re-merge.
 
     /// `path` may start with `~/`.
-    pub fn add_socket(&self, name: &str, path: &str) -> Result<Snapshot, String> {
+    pub fn add_socket(&self, name: &str, path: &str) -> Result<AppView, String> {
         let socket = AgentSocket::new(name.trim(), expand_tilde(path));
         self.update_settings(|s| s.add_socket(socket))?;
         Ok(self.refresh())
@@ -161,23 +161,23 @@ impl App {
         path: &Path,
         name: &str,
         new_path: &str,
-    ) -> Result<Snapshot, String> {
+    ) -> Result<AppView, String> {
         let socket = AgentSocket::new(name.trim(), expand_tilde(new_path));
         self.update_settings(|s| s.update_socket(path, socket))?;
         Ok(self.refresh())
     }
 
-    pub fn set_socket_enabled(&self, path: &Path, enabled: bool) -> Result<Snapshot, String> {
+    pub fn set_socket_enabled(&self, path: &Path, enabled: bool) -> Result<AppView, String> {
         self.update_settings(|s| s.set_socket_enabled(path, enabled))?;
         Ok(self.refresh())
     }
 
-    pub fn remove_socket(&self, path: &Path) -> Result<Snapshot, String> {
+    pub fn remove_socket(&self, path: &Path) -> Result<AppView, String> {
         self.update_settings(|s| s.remove_socket(path))?;
         Ok(self.refresh())
     }
 
-    pub fn set_include_env_socket(&self, include: bool) -> Result<Snapshot, String> {
+    pub fn set_include_env_socket(&self, include: bool) -> Result<AppView, String> {
         self.update_settings(|s| {
             s.include_env_socket = include;
             Ok(())
@@ -186,8 +186,8 @@ impl App {
     }
 
     /// Create or update a key's settings. An unconfigured key must currently
-    /// be online (it only exists in the live snapshot).
-    pub fn configure_key(&self, fingerprint: &str, config: KeyConfig) -> Result<Snapshot, String> {
+    /// be online (it only exists in the live view).
+    pub fn configure_key(&self, fingerprint: &str, config: KeyConfig) -> Result<AppView, String> {
         let (key, last_socket) = self
             .find_key(fingerprint)
             .ok_or("This key isn't available anymore. Is its password manager still running?")?;
@@ -196,12 +196,12 @@ impl App {
     }
 
     /// Forget a key's settings. If its agent is offline, it disappears.
-    pub fn unconfigure_key(&self, fingerprint: &str) -> Result<Snapshot, String> {
+    pub fn unconfigure_key(&self, fingerprint: &str) -> Result<AppView, String> {
         self.update_settings(|s| s.unconfigure_key(fingerprint))?;
         Ok(self.remerge())
     }
 
-    pub fn set_hide_include_prompt(&self, hide: bool) -> Result<Snapshot, String> {
+    pub fn set_hide_include_prompt(&self, hide: bool) -> Result<AppView, String> {
         self.update_settings(|s| {
             s.hide_include_prompt = hide;
             Ok(())
@@ -209,7 +209,7 @@ impl App {
         Ok(self.remerge())
     }
 
-    pub fn set_refresh_on_launch(&self, enabled: bool) -> Result<Snapshot, String> {
+    pub fn set_refresh_on_launch(&self, enabled: bool) -> Result<AppView, String> {
         self.update_settings(|s| {
             s.refresh_on_launch = enabled;
             Ok(())
@@ -217,7 +217,7 @@ impl App {
         Ok(self.remerge())
     }
 
-    pub fn set_refresh_on_focus(&self, enabled: bool) -> Result<Snapshot, String> {
+    pub fn set_refresh_on_focus(&self, enabled: bool) -> Result<AppView, String> {
         self.update_settings(|s| {
             s.refresh_on_focus = enabled;
             Ok(())
@@ -226,7 +226,7 @@ impl App {
     }
 
     /// Add the Include line to the top of `~/.ssh/config`, after backing it up.
-    pub fn add_include(&self) -> Result<(IncludeOutcome, Snapshot), String> {
+    pub fn add_include(&self) -> Result<(IncludeOutcome, AppView), String> {
         let layout = self
             .layout
             .as_ref()
@@ -243,20 +243,20 @@ impl App {
     // ---- internals ----
 
     /// Caller must hold `refresh_lock`.
-    fn apply_unchecked(&self) -> Snapshot {
-        let snapshot = self
+    fn apply_unchecked(&self) -> AppView {
+        let view = self
             .settings
-            .read(|settings| self.snapshot_of(settings, inventory::view(settings, None)));
+            .read(|settings| self.view_of(settings, inventory::view(settings, None)));
         *lock(&self.live) = Live {
             fetched: None,
-            snapshot: Some(snapshot.clone()),
+            view: Some(view.clone()),
         };
-        (self.emit)(AppEvent::Snapshot(&snapshot));
-        snapshot
+        (self.emit)(AppEvent::View(&view));
+        view
     }
 
     /// Caller must hold `refresh_lock`.
-    fn fetch_and_apply(&self) -> Snapshot {
+    fn fetch_and_apply(&self) -> AppView {
         (self.emit)(AppEvent::RefreshStarted);
         // Settings lock is released before any socket I/O.
         let targets = self.settings.read(inventory::current_targets);
@@ -265,8 +265,8 @@ impl App {
     }
 
     /// Caller must hold `refresh_lock`.
-    fn apply(&self, fetched: Fetched) -> Snapshot {
-        let snapshot = {
+    fn apply(&self, fetched: Fetched) -> AppView {
+        let view = {
             let synced = self
                 .settings
                 .sync(|settings| inventory::update(settings, &fetched));
@@ -281,14 +281,14 @@ impl App {
                 self.generate(&synced.settings);
             }
             let inventory = inventory::view(&synced.settings, Some(&fetched));
-            self.snapshot_of(&synced.settings, inventory)
+            self.view_of(&synced.settings, inventory)
         };
         *lock(&self.live) = Live {
             fetched: Some(fetched),
-            snapshot: Some(snapshot.clone()),
+            view: Some(view.clone()),
         };
-        (self.emit)(AppEvent::Snapshot(&snapshot));
-        snapshot
+        (self.emit)(AppEvent::View(&view));
+        view
     }
 
     /// Apply `f` to a copy of the settings and save it (see
@@ -320,11 +320,11 @@ impl App {
 
     /// The UI shows one error; a failed save matters more than a failed
     /// write of the generated files, which follow the in-memory settings.
-    fn snapshot_of(&self, settings: &Settings, inventory: Inventory) -> Snapshot {
+    fn view_of(&self, settings: &Settings, inventory: Inventory) -> AppView {
         let error = lock(&self.save_error)
             .clone()
             .or_else(|| lock(&self.output_error).clone());
-        snapshot::build(settings, inventory, self.layout.as_ref(), error)
+        view::build(settings, inventory, self.layout.as_ref(), error)
     }
 
     /// A key to configure: the saved copy if configured, else the live one
@@ -337,9 +337,9 @@ impl App {
             return Some((key, None));
         }
         lock(&self.live)
-            .snapshot
+            .view
             .iter()
-            .flat_map(|snapshot| &snapshot.keys)
+            .flat_map(|view| &view.keys)
             .map(|card| &card.view)
             .find(|k| k.key.fingerprint == fingerprint)
             .map(|k| (k.key.clone(), k.sockets.first().map(|s| s.path.clone())))
@@ -383,7 +383,7 @@ mod tests {
     }
 
     #[test]
-    fn snapshot_json_keeps_the_shape_the_frontend_reads() {
+    fn view_json_keeps_the_shape_the_frontend_reads() {
         let dir = tempfile::tempdir().unwrap();
         let home = dir.path().to_path_buf();
         let settings_path = home.join("settings.json");
@@ -403,7 +403,7 @@ mod tests {
             Box::new(|_| {}),
         );
         app.show_unchecked();
-        let json = serde_json::to_value(app.snapshot().unwrap()).unwrap();
+        let json = serde_json::to_value(app.view().unwrap()).unwrap();
 
         let key = &json["keys"][0];
         assert_eq!(key["key"]["fingerprint"], "SHA256:a");

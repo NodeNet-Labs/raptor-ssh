@@ -6,11 +6,11 @@ use std::path::PathBuf;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use raptor_core::{App, AppEvent, IncludeOutcome, KeyConfig, Layout, Settings, Snapshot};
+use raptor_core::{App, AppEvent, AppView, IncludeOutcome, KeyConfig, Layout, Settings};
 
-pub const SNAPSHOT_EVENT: &str = "snapshot-updated";
+pub const VIEW_EVENT: &str = "view-updated";
 /// Sent when a socket check begins (not for re-merges); the next
-/// [`SNAPSHOT_EVENT`] marks its end.
+/// [`VIEW_EVENT`] marks its end.
 pub const REFRESH_STARTED_EVENT: &str = "refresh-started";
 
 /// The app, with its settings and ssh files in their real locations.
@@ -25,7 +25,7 @@ pub fn open_app(handle: AppHandle) -> App {
 fn emit(handle: &AppHandle, event: AppEvent) {
     let _ = match event {
         AppEvent::RefreshStarted => handle.emit(REFRESH_STARTED_EVENT, ()),
-        AppEvent::Snapshot(snapshot) => handle.emit(SNAPSHOT_EVENT, snapshot),
+        AppEvent::View(view) => handle.emit(VIEW_EVENT, view),
     };
 }
 
@@ -60,8 +60,8 @@ pub fn on_launch(app: &AppHandle) {
 
 /// `None` while the launch refresh is still running.
 #[tauri::command(rename_all = "snake_case")]
-pub fn get_snapshot(state: State<'_, App>) -> Option<Snapshot> {
-    state.snapshot()
+pub fn get_view(state: State<'_, App>) -> Option<AppView> {
+    state.view()
 }
 
 /// A problem loading the settings file, to show once at startup.
@@ -71,12 +71,12 @@ pub fn get_settings_warning(state: State<'_, App>) -> Option<String> {
 }
 
 #[tauri::command(rename_all = "snake_case")]
-pub async fn refresh(app: AppHandle) -> Result<Snapshot, String> {
+pub async fn refresh(app: AppHandle) -> Result<AppView, String> {
     blocking(app, |state| Ok(state.refresh())).await
 }
 
 #[tauri::command(rename_all = "snake_case")]
-pub async fn add_socket(app: AppHandle, name: String, path: String) -> Result<Snapshot, String> {
+pub async fn add_socket(app: AppHandle, name: String, path: String) -> Result<AppView, String> {
     blocking(app, move |state| state.add_socket(&name, &path)).await
 }
 
@@ -86,7 +86,7 @@ pub async fn update_socket(
     path: PathBuf,
     name: String,
     new_path: String,
-) -> Result<Snapshot, String> {
+) -> Result<AppView, String> {
     blocking(app, move |state| {
         state.update_socket(&path, &name, &new_path)
     })
@@ -98,17 +98,17 @@ pub async fn set_socket_enabled(
     app: AppHandle,
     path: PathBuf,
     enabled: bool,
-) -> Result<Snapshot, String> {
+) -> Result<AppView, String> {
     blocking(app, move |state| state.set_socket_enabled(&path, enabled)).await
 }
 
 #[tauri::command(rename_all = "snake_case")]
-pub async fn remove_socket(app: AppHandle, path: PathBuf) -> Result<Snapshot, String> {
+pub async fn remove_socket(app: AppHandle, path: PathBuf) -> Result<AppView, String> {
     blocking(app, move |state| state.remove_socket(&path)).await
 }
 
 #[tauri::command(rename_all = "snake_case")]
-pub async fn set_include_env_socket(app: AppHandle, include: bool) -> Result<Snapshot, String> {
+pub async fn set_include_env_socket(app: AppHandle, include: bool) -> Result<AppView, String> {
     blocking(app, move |state| state.set_include_env_socket(include)).await
 }
 
@@ -117,41 +117,41 @@ pub async fn configure_key(
     app: AppHandle,
     fingerprint: String,
     config: KeyConfig,
-) -> Result<Snapshot, String> {
+) -> Result<AppView, String> {
     blocking(app, move |state| state.configure_key(&fingerprint, config)).await
 }
 
 #[tauri::command(rename_all = "snake_case")]
-pub async fn unconfigure_key(app: AppHandle, fingerprint: String) -> Result<Snapshot, String> {
+pub async fn unconfigure_key(app: AppHandle, fingerprint: String) -> Result<AppView, String> {
     blocking(app, move |state| state.unconfigure_key(&fingerprint)).await
 }
 
 #[tauri::command(rename_all = "snake_case")]
-pub async fn set_hide_include_prompt(app: AppHandle, hide: bool) -> Result<Snapshot, String> {
+pub async fn set_hide_include_prompt(app: AppHandle, hide: bool) -> Result<AppView, String> {
     blocking(app, move |state| state.set_hide_include_prompt(hide)).await
 }
 
 #[tauri::command(rename_all = "snake_case")]
-pub async fn set_refresh_on_launch(app: AppHandle, enabled: bool) -> Result<Snapshot, String> {
+pub async fn set_refresh_on_launch(app: AppHandle, enabled: bool) -> Result<AppView, String> {
     blocking(app, move |state| state.set_refresh_on_launch(enabled)).await
 }
 
 #[tauri::command(rename_all = "snake_case")]
-pub async fn set_refresh_on_focus(app: AppHandle, enabled: bool) -> Result<Snapshot, String> {
+pub async fn set_refresh_on_focus(app: AppHandle, enabled: bool) -> Result<AppView, String> {
     blocking(app, move |state| state.set_refresh_on_focus(enabled)).await
 }
 
 #[derive(Serialize)]
 pub struct AddIncludeResponse {
     outcome: IncludeOutcome,
-    snapshot: Snapshot,
+    view: AppView,
 }
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn add_include(app: AppHandle) -> Result<AddIncludeResponse, String> {
     blocking(app, |state| {
-        let (outcome, snapshot) = state.add_include()?;
-        Ok(AddIncludeResponse { outcome, snapshot })
+        let (outcome, view) = state.add_include()?;
+        Ok(AddIncludeResponse { outcome, view })
     })
     .await
 }

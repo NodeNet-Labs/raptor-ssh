@@ -7,6 +7,6 @@ mod inventory;
 mod output;
 mod settings;
 
-pub use app::{App, AppEvent, Snapshot};
+pub use app::{App, AppEvent, AppView};
 pub use output::{IncludeOutcome, Layout};
 pub use settings::{KeyConfig, Settings};

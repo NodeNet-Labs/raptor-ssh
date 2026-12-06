@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, errorMessage, onRefreshStarted, onSnapshot, type Snapshot } from "./api";
+import { api, errorMessage, onRefreshStarted, onView, type AppView } from "./api";
 
 /** One full turn of the refresh ring (see .btn--refresh in styles.css). */
 const MIN_REFRESH_INDICATOR_MS = 1000;
 
-/** The older of two snapshots never replaces the newer one at startup. */
-function newer(current: Snapshot | null, incoming: Snapshot | null): Snapshot | null {
+/** The older of two views never replaces the newer one at startup. */
+function newer(current: AppView | null, incoming: AppView | null): AppView | null {
   if (!incoming) return current;
   if (current && (current.refreshed_at ?? -1) > (incoming.refreshed_at ?? -1)) return current;
   return incoming;
@@ -42,8 +42,8 @@ function useRefreshIndicator() {
   return { refreshing, begin, end };
 }
 
-export function useSnapshot() {
-  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+export function useAppView() {
+  const [appView, setAppView] = useState<AppView | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { refreshing, begin, end } = useRefreshIndicator();
@@ -58,9 +58,9 @@ export function useSnapshot() {
         onRefreshStarted(() => {
           if (!cancelled) begin();
         }),
-        onSnapshot((next) => {
+        onView((next) => {
           if (cancelled) return;
-          setSnapshot(next);
+          setAppView(next);
           end();
         }),
       ]);
@@ -68,11 +68,11 @@ export function useSnapshot() {
       unlisteners.push(...stops);
 
       const [initial, settingsWarning] = await Promise.all([
-        api.getSnapshot(),
+        api.getView(),
         api.getSettingsWarning(),
       ]);
       if (cancelled) return;
-      setSnapshot((current) => newer(current, initial));
+      setAppView((current) => newer(current, initial));
       setWarning(settingsWarning);
     })().catch((e) => {
       if (!cancelled) setError(errorMessage(e));
@@ -90,7 +90,7 @@ export function useSnapshot() {
     inFlight.current = true;
     begin(); // immediate feedback; the backend's events follow
     try {
-      setSnapshot(await api.refresh());
+      setAppView(await api.refresh());
       setError(null);
     } catch (e) {
       setError(errorMessage(e));
@@ -100,11 +100,11 @@ export function useSnapshot() {
     }
   }, [begin, end]);
 
-  /** Apply a snapshot returned by a command (the event carries the same one). */
-  const apply = useCallback((next: Snapshot) => setSnapshot(next), []);
+  /** Apply a view returned by a command (the event carries the same one). */
+  const apply = useCallback((next: AppView) => setAppView(next), []);
 
   return {
-    snapshot,
+    appView,
     apply,
     refreshing,
     refresh,

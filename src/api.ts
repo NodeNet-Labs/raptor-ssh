@@ -1,4 +1,5 @@
-// Types mirror the Rust structs in src-tauri/src/{agent/key,settings,inventory}.rs.
+// Types mirror the Rust structs in src-tauri/crates: raptor-agents (key) and
+// raptor-core (settings, inventory, app/view).
 // Field names are snake_case to match the JSON exactly.
 
 import { invoke } from "@tauri-apps/api/core";
@@ -77,10 +78,10 @@ export type IncludeOutcome =
 
 export interface AddIncludeResponse {
   outcome: IncludeOutcome;
-  snapshot: Snapshot;
+  view: AppView;
 }
 
-export interface Snapshot {
+export interface AppView {
   sockets: SocketView[];
   /** Configured keys (by name), then unconfigured live keys. */
   keys: KeyView[];
@@ -92,36 +93,36 @@ export interface Snapshot {
   output: OutputStatus;
 }
 
-export const SNAPSHOT_EVENT = "snapshot-updated";
-/** A socket check began (any trigger); the next SNAPSHOT_EVENT ends it. */
+export const VIEW_EVENT = "view-updated";
+/** A socket check began (any trigger); the next VIEW_EVENT ends it. */
 export const REFRESH_STARTED_EVENT = "refresh-started";
 
 export const api = {
   /** null while the launch refresh is still running. */
-  getSnapshot: () => invoke<Snapshot | null>("get_snapshot"),
+  getView: () => invoke<AppView | null>("get_view"),
   getSettingsWarning: () => invoke<string | null>("get_settings_warning"),
-  refresh: () => invoke<Snapshot>("refresh"),
+  refresh: () => invoke<AppView>("refresh"),
 
-  addSocket: (name: string, path: string) => invoke<Snapshot>("add_socket", { name, path }),
+  addSocket: (name: string, path: string) => invoke<AppView>("add_socket", { name, path }),
   updateSocket: (path: string, name: string, newPath: string) =>
-    invoke<Snapshot>("update_socket", { path, name, new_path: newPath }),
+    invoke<AppView>("update_socket", { path, name, new_path: newPath }),
   setSocketEnabled: (path: string, enabled: boolean) =>
-    invoke<Snapshot>("set_socket_enabled", { path, enabled }),
-  removeSocket: (path: string) => invoke<Snapshot>("remove_socket", { path }),
-  setIncludeEnvSocket: (include: boolean) => invoke<Snapshot>("set_include_env_socket", { include }),
+    invoke<AppView>("set_socket_enabled", { path, enabled }),
+  removeSocket: (path: string) => invoke<AppView>("remove_socket", { path }),
+  setIncludeEnvSocket: (include: boolean) => invoke<AppView>("set_include_env_socket", { include }),
 
   configureKey: (fingerprint: string, config: KeyConfig) =>
-    invoke<Snapshot>("configure_key", { fingerprint, config }),
-  unconfigureKey: (fingerprint: string) => invoke<Snapshot>("unconfigure_key", { fingerprint }),
+    invoke<AppView>("configure_key", { fingerprint, config }),
+  unconfigureKey: (fingerprint: string) => invoke<AppView>("unconfigure_key", { fingerprint }),
 
-  setHideIncludePrompt: (hide: boolean) => invoke<Snapshot>("set_hide_include_prompt", { hide }),
-  setRefreshOnLaunch: (enabled: boolean) => invoke<Snapshot>("set_refresh_on_launch", { enabled }),
-  setRefreshOnFocus: (enabled: boolean) => invoke<Snapshot>("set_refresh_on_focus", { enabled }),
+  setHideIncludePrompt: (hide: boolean) => invoke<AppView>("set_hide_include_prompt", { hide }),
+  setRefreshOnLaunch: (enabled: boolean) => invoke<AppView>("set_refresh_on_launch", { enabled }),
+  setRefreshOnFocus: (enabled: boolean) => invoke<AppView>("set_refresh_on_focus", { enabled }),
   addInclude: () => invoke<AddIncludeResponse>("add_include"),
 };
 
-export function onSnapshot(callback: (snapshot: Snapshot) => void): Promise<UnlistenFn> {
-  return listen<Snapshot>(SNAPSHOT_EVENT, (event) => callback(event.payload));
+export function onView(callback: (appView: AppView) => void): Promise<UnlistenFn> {
+  return listen<AppView>(VIEW_EVENT, (event) => callback(event.payload));
 }
 
 export function onRefreshStarted(callback: () => void): Promise<UnlistenFn> {

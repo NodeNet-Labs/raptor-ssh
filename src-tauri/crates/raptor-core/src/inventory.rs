@@ -708,7 +708,7 @@ mod tests {
     }
 
     #[test]
-    fn snapshot_serializes_with_tagged_status() {
+    fn view_serializes_with_tagged_status() {
         let mut s = settings_with(&[sock("A", "/a.sock")]);
         let f = fetched(vec![result(
             sock("A", "/a.sock"),
@@ -726,7 +726,7 @@ mod tests {
     }
 
     #[test]
-    fn unchecked_snapshot_shows_saved_state_only() {
+    fn unchecked_view_shows_saved_state_only() {
         let mut s = settings_with(&[sock("A", "/a.sock"), sock("B", "/b.sock")]);
         s.set_socket_enabled(Path::new("/b.sock"), false).unwrap();
         s.configure_key(

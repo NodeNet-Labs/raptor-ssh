@@ -7,7 +7,7 @@ use crate::output::{self, Layout, OutputStatus};
 use crate::settings::Settings;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Snapshot {
+pub struct AppView {
     pub sockets: Vec<SocketView>,
     /// Configured keys (by name), then unconfigured live keys (in agent order).
     pub keys: Vec<KeyCard>,
@@ -39,7 +39,7 @@ pub fn build(
     inventory: Inventory,
     layout: Option<&Layout>,
     error: Option<String>,
-) -> Snapshot {
+) -> AppView {
     let pub_path = |view: &KeyView| {
         let layout = layout?;
         let config = view.config.as_ref()?;
@@ -53,7 +53,7 @@ pub fn build(
             view,
         })
         .collect();
-    Snapshot {
+    AppView {
         sockets: inventory.sockets,
         keys,
         refreshed_at: inventory.refreshed_at,

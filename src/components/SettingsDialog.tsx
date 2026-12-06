@@ -1,19 +1,19 @@
 import { useState, type FormEvent } from "react";
-import { api, type Snapshot, type SocketView } from "../api";
+import { api, type AppView, type SocketView } from "../api";
 import { socketStatus } from "../format";
 import { technicalInput, useAction } from "../useAction";
 import { Dialog } from "./Dialog";
 
 interface Props {
-  snapshot: Snapshot;
-  apply: (snapshot: Snapshot) => void;
+  appView: AppView;
+  apply: (appView: AppView) => void;
   onOpenInclude: () => void;
   onClose: () => void;
 }
 
 /** Agents (sockets), automatic refresh, and the generated ssh config. */
-export function SettingsDialog({ snapshot, apply, onOpenInclude, onClose }: Props) {
-  const { output } = snapshot;
+export function SettingsDialog({ appView, apply, onOpenInclude, onClose }: Props) {
+  const { output } = appView;
   const { busy, error, run } = useAction(apply);
   const [editing, setEditing] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
@@ -45,8 +45,8 @@ export function SettingsDialog({ snapshot, apply, onOpenInclude, onClose }: Prop
         </div>
 
         <ul className="socket-list">
-          {snapshot.sockets.length === 0 && <li className="socket-row muted">No agents found yet.</li>}
-          {snapshot.sockets.map((socket) =>
+          {appView.sockets.length === 0 && <li className="socket-row muted">No agents found yet.</li>}
+          {appView.sockets.map((socket) =>
             editing === socket.path ? (
               <SocketEditRow
                 key={socket.path}
@@ -75,7 +75,7 @@ export function SettingsDialog({ snapshot, apply, onOpenInclude, onClose }: Prop
             type="checkbox"
             role="switch"
             className="switch"
-            checked={snapshot.include_env_socket}
+            checked={appView.include_env_socket}
             disabled={busy}
             onChange={(e) => run(() => api.setIncludeEnvSocket(e.target.checked))}
           />
@@ -122,7 +122,7 @@ export function SettingsDialog({ snapshot, apply, onOpenInclude, onClose }: Prop
               type="checkbox"
               role="switch"
               className="switch"
-              checked={snapshot.refresh_on_launch}
+              checked={appView.refresh_on_launch}
               disabled={busy}
               onChange={(e) => run(() => api.setRefreshOnLaunch(e.target.checked))}
             />
@@ -136,7 +136,7 @@ export function SettingsDialog({ snapshot, apply, onOpenInclude, onClose }: Prop
               type="checkbox"
               role="switch"
               className="switch"
-              checked={snapshot.refresh_on_focus}
+              checked={appView.refresh_on_focus}
               disabled={busy}
               onChange={(e) => run(() => api.setRefreshOnFocus(e.target.checked))}
             />

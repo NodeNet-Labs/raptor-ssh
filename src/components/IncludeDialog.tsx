@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { api, type IncludeOutcome, type OutputStatus, type Snapshot } from "../api";
+import { api, type IncludeOutcome, type OutputStatus, type AppView } from "../api";
 import { useAction } from "../useAction";
 import { Snippet } from "./Copy";
 import { Dialog } from "./Dialog";
 
 interface Props {
   output: OutputStatus;
-  apply: (snapshot: Snapshot) => void;
+  apply: (appView: AppView) => void;
   onClose: () => void;
 }
 
@@ -21,7 +21,7 @@ export function IncludeDialog({ output, apply, onClose }: Props) {
     await run(async () => {
       const response = await api.addInclude();
       setOutcome(response.outcome);
-      return response.snapshot;
+      return response.view;
     });
   }
 

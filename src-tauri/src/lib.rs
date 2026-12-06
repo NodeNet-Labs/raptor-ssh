@@ -17,7 +17,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            commands::get_snapshot,
+            commands::get_view,
             commands::get_settings_warning,
             commands::refresh,
             commands::add_socket,

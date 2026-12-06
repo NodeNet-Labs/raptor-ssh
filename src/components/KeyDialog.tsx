@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
-import { api, type KeyConfig, type KeyView, type Snapshot } from "../api";
+import { api, type KeyConfig, type KeyView, type AppView } from "../api";
 import { algorithmLabel, publicKeyLine } from "../format";
 import { technicalInput, useAction } from "../useAction";
 import { CopyButton } from "./Copy";
@@ -9,11 +9,11 @@ import { OptionsEditor, optionRows, type OptionRow } from "./OptionsEditor";
 interface Props {
   /** Latest view of the key (kept up to date while the dialog is open). */
   view: KeyView;
-  /** False if the key has vanished from the snapshot (its agent went offline). */
+  /** False if the key has vanished from the view (its agent went offline). */
   available: boolean;
-  apply: (snapshot: Snapshot) => void;
-  /** Called with the new snapshot after a successful save (not a removal). */
-  onSaved?: (snapshot: Snapshot) => void;
+  apply: (appView: AppView) => void;
+  /** Called with the new view after a successful save (not a removal). */
+  onSaved?: (appView: AppView) => void;
   onClose: () => void;
 }
 

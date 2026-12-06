@@ -1,34 +1,34 @@
 import { useState } from "react";
-import type { KeyView, Snapshot, SocketView } from "./api";
+import type { KeyView, AppView, SocketView } from "./api";
 import { KeyCard, KeyCardSkeleton } from "./components/KeyCard";
 import { IncludeDialog } from "./components/IncludeDialog";
 import { KeyDialog } from "./components/KeyDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { formatTime, socketStatus } from "./format";
-import { useSnapshot } from "./useSnapshot";
+import { useAppView } from "./useAppView";
 
 export default function App() {
-  const { snapshot, apply, refreshing, refresh, warning, dismissWarning, error, dismissError } = useSnapshot();
+  const { appView, apply, refreshing, refresh, warning, dismissWarning, error, dismissError } = useAppView();
   /** The key whose dialog is open, as it was when opened. */
   const [openKey, setOpenKey] = useState<KeyView | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [includeOpen, setIncludeOpen] = useState(false);
   /** The output error the user dismissed; a different one shows again. */
   const [dismissedOutputError, setDismissedOutputError] = useState<string | null>(null);
-  const outputError = snapshot?.output.error ?? null;
+  const outputError = appView?.output.error ?? null;
 
   // After saving a key, offer the Include line until it's set up (or hidden).
-  const promptForInclude = (saved: Snapshot) => {
+  const promptForInclude = (saved: AppView) => {
     if (saved.output.included === false && !saved.output.hide_include_prompt) setIncludeOpen(true);
   };
 
-  const loaded = snapshot != null;
+  const loaded = appView != null;
   /** False when the launch check is off and nothing has refreshed yet. */
-  const checked = snapshot?.refreshed_at != null;
-  const keys = snapshot?.keys ?? [];
+  const checked = appView?.refreshed_at != null;
+  const keys = appView?.keys ?? [];
   const configured = keys.filter((k) => k.config);
   const unconfigured = keys.filter((k) => !k.config);
-  const activeSockets = (snapshot?.sockets ?? []).filter((s) => s.status.state !== "disabled");
+  const activeSockets = (appView?.sockets ?? []).filter((s) => s.status.state !== "disabled");
   const anyOnline = activeSockets.some((s) => s.status.state === "online");
   // Keep the open dialog in sync with refreshes; fall back to the copy taken
   // when it opened if the key has dropped out (agent went offline).
@@ -39,8 +39,8 @@ export default function App() {
       {/* Doubles as the window title bar: drag anywhere except the buttons. */}
       <header className="topbar" data-tauri-drag-region="deep">
         <h1 className="topbar__title">Raptor SSH</h1>
-        {snapshot?.refreshed_at != null ? (
-          <span className="topbar__updated">Updated {formatTime(snapshot.refreshed_at)}</span>
+        {appView?.refreshed_at != null ? (
+          <span className="topbar__updated">Updated {formatTime(appView.refreshed_at)}</span>
         ) : (
           loaded && <span className="topbar__updated">Not checked yet</span>
         )}
@@ -140,17 +140,17 @@ export default function App() {
           onClose={() => setOpenKey(null)}
         />
       )}
-      {settingsOpen && snapshot && (
+      {settingsOpen && appView && (
         <SettingsDialog
-          snapshot={snapshot}
+          appView={appView}
           apply={apply}
           onOpenInclude={() => setIncludeOpen(true)}
           onClose={() => setSettingsOpen(false)}
         />
       )}
       {/* Rendered last so it stacks above Settings when opened from there. */}
-      {includeOpen && snapshot && (
-        <IncludeDialog output={snapshot.output} apply={apply} onClose={() => setIncludeOpen(false)} />
+      {includeOpen && appView && (
+        <IncludeDialog output={appView.output} apply={apply} onClose={() => setIncludeOpen(false)} />
       )}
     </div>
   );
