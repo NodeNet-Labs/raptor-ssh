@@ -147,6 +147,7 @@ pub fn render(settings: &Settings, layout: &Layout) -> Rendered {
 /// in these directories are left alone.
 pub fn write(rendered: &Rendered, layout: &Layout) -> io::Result<()> {
     let keys_dir = layout.keys_dir();
+    ensure_ssh_dir(&layout.home.join(".ssh"))?;
     ensure_dir(&layout.dir, DIR_MODE)?;
     ensure_dir(&keys_dir, DIR_MODE)?;
 
@@ -255,9 +256,7 @@ pub fn add_include(layout: &Layout) -> io::Result<IncludeOutcome> {
     }
 
     let ssh_dir = layout.home.join(".ssh");
-    if !ssh_dir.exists() {
-        ensure_dir(&ssh_dir, DIR_MODE)?;
-    }
+    ensure_ssh_dir(&ssh_dir)?;
 
     let backup = match &existing {
         Some(_) => {
@@ -281,6 +280,15 @@ pub fn add_include(layout: &Layout) -> io::Result<IncludeOutcome> {
     Ok(IncludeOutcome::Added {
         backup: backup.map(|b| layout.display(&b)),
     })
+}
+
+/// Create `~/.ssh` private, as ssh expects, if it's missing. An existing one
+/// is the user's and keeps its permissions.
+fn ensure_ssh_dir(ssh_dir: &Path) -> io::Result<()> {
+    if ssh_dir.exists() {
+        return Ok(());
+    }
+    ensure_dir(ssh_dir, DIR_MODE)
 }
 
 /// A backup path that doesn't exist yet.
@@ -534,6 +542,24 @@ Host github-work
     }
 
     // ---- write ----
+
+    #[test]
+    fn creates_a_missing_ssh_dir_private_but_leaves_an_existing_one() {
+        let mode = |p: &Path| fs::metadata(p).unwrap().permissions().mode() & 0o777;
+
+        let home = tempfile::tempdir().unwrap();
+        let l = Layout::new(home.path().to_path_buf());
+        write(&render(&sample(), &l), &l).unwrap();
+        assert_eq!(mode(&home.path().join(".ssh")), 0o700);
+
+        let home = tempfile::tempdir().unwrap();
+        let ssh_dir = home.path().join(".ssh");
+        fs::create_dir(&ssh_dir).unwrap();
+        fs::set_permissions(&ssh_dir, fs::Permissions::from_mode(0o755)).unwrap();
+        let l = Layout::new(home.path().to_path_buf());
+        write(&render(&sample(), &l), &l).unwrap();
+        assert_eq!(mode(&ssh_dir), 0o755);
+    }
 
     #[test]
     fn writes_files_with_permissions_and_is_idempotent() {
