@@ -3,8 +3,8 @@
 //! A refresh is three steps:
 //! 1. [`current_targets`]: which sockets to check (needs the settings lock).
 //! 2. [`fetch_all`]: query them in parallel (no locks held).
-//! 3. [`merge`]: fold the results into the settings and build a [`Snapshot`]
-//!    for the UI. This step does no I/O, so it is fully unit-tested.
+//! 3. [`update`]: fold the results into the settings, then [`view`]: what to
+//!    show. Neither does I/O, so both are fully unit-tested.
 
 use std::collections::HashMap;
 use std::io;
@@ -50,6 +50,18 @@ pub struct Fetched {
     pub results: Vec<(Target, FetchOutcome)>,
     /// Unix seconds when the checks ran.
     pub at: u64,
+}
+
+/// The sockets and keys the UI lists, before the app adds anything about
+/// the generated files.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Inventory {
+    pub sockets: Vec<SocketView>,
+    /// Configured keys (by name), then unconfigured live keys (in agent order).
+    pub keys: Vec<KeyView>,
+    /// Unix seconds of the last socket check; `None` if the agents haven't
+    /// been checked yet.
+    pub refreshed_at: Option<u64>,
 }
 
 /// Everything the UI needs to render.
@@ -203,30 +215,117 @@ pub fn fetch_all(targets: Vec<Target>) -> Fetched {
     }
 }
 
-/// Fold fetch results into `settings` and build the UI snapshot.
-///
-/// Changes to `settings`: built-in sockets that responded are saved, and
-/// configured keys that are online get their stored key copy and
+/// Fold fetch results into `settings`: built-in sockets that responded are
+/// saved, and configured keys that are online get their stored key copy and
 /// `last_socket` updated. Unconfigured keys are never saved. Returns whether
 /// `settings` changed, so callers only write the file when needed.
-pub fn merge(settings: &mut Settings, fetched: &Fetched) -> (Snapshot, bool) {
-    let results = &fetched.results;
-    let outcome_for = |path: &Path| {
-        results
-            .iter()
-            .find(|(t, _)| t.socket.path == path)
-            .map(|(_, o)| o)
-    };
-
-    // 1. Save built-in sockets that something is listening on.
+pub fn update(settings: &mut Settings, fetched: &Fetched) -> bool {
     let mut changed = settings.add_missing_sockets(
-        results
+        fetched
+            .results
             .iter()
             .filter(|(t, o)| t.origin == Origin::Default && *o != FetchOutcome::Offline)
             .map(|(t, _)| t.socket.clone()),
     );
 
-    // 2. Socket views: saved entries in their saved order, then the env socket.
+    let sockets = socket_views(settings, Some(fetched));
+    let live = live_keys(&sockets, Some(fetched));
+    for configured in &mut settings.keys {
+        let Some((key, refs)) = live
+            .iter()
+            .find(|(key, _)| key.fingerprint == configured.key.fingerprint)
+        else {
+            continue;
+        };
+        if configured.key != *key {
+            configured.key = key.clone();
+            changed = true;
+        }
+        let first = Some(refs[0].path.clone());
+        if configured.last_socket != first {
+            configured.last_socket = first;
+            changed = true;
+        }
+    }
+    changed
+}
+
+/// What the agents and the settings say right now. With no `fetched`, the
+/// state before any socket check: saved sockets as unchecked (or disabled),
+/// configured keys with no live sockets, and no `refreshed_at`.
+pub fn view(settings: &Settings, fetched: Option<&Fetched>) -> Inventory {
+    let sockets = socket_views(settings, fetched);
+    let live = live_keys(&sockets, fetched);
+    let live_refs = |fingerprint: &str| {
+        live.iter()
+            .find(|(key, _)| key.fingerprint == fingerprint)
+            .map(|(_, refs)| refs.clone())
+            .unwrap_or_default()
+    };
+    let socket_ref = |path: &Path| SocketRef {
+        name: sockets
+            .iter()
+            .find(|v| v.path == path)
+            .map_or_else(|| path.display().to_string(), |v| v.name.clone()),
+        path: path.to_path_buf(),
+    };
+
+    let mut keys: Vec<KeyView> = settings
+        .keys
+        .iter()
+        .map(|configured| KeyView {
+            key: configured.key.clone(),
+            config: Some(configured.config.clone()),
+            sockets: live_refs(&configured.key.fingerprint),
+            last_seen: configured.last_socket.as_deref().map(socket_ref),
+            pub_path: None,
+        })
+        .collect();
+    keys.sort_by_cached_key(|k| k.config.as_ref().map(|c| c.name.to_lowercase()));
+    keys.extend(
+        live.iter()
+            .filter(|(key, _)| settings.key(&key.fingerprint).is_none())
+            .map(|(key, refs)| KeyView {
+                key: key.clone(),
+                config: None,
+                sockets: refs.clone(),
+                last_seen: None,
+                pub_path: None,
+            }),
+    );
+
+    Inventory {
+        sockets,
+        keys,
+        refreshed_at: fetched.map(|f| f.at),
+    }
+}
+
+/// [`update`], then a [`Snapshot`] of the result.
+pub fn merge(settings: &mut Settings, fetched: &Fetched) -> (Snapshot, bool) {
+    let changed = update(settings, fetched);
+    (snapshot(settings, view(settings, Some(fetched))), changed)
+}
+
+/// A [`Snapshot`] of the saved state before any socket check.
+pub fn unchecked(settings: &Settings) -> Snapshot {
+    snapshot(settings, view(settings, None))
+}
+
+fn snapshot(settings: &Settings, inventory: Inventory) -> Snapshot {
+    Snapshot {
+        sockets: inventory.sockets,
+        keys: inventory.keys,
+        refreshed_at: inventory.refreshed_at,
+        include_env_socket: settings.include_env_socket,
+        refresh_on_launch: settings.refresh_on_launch,
+        refresh_on_focus: settings.refresh_on_focus,
+        output: OutputStatus::default(),
+    }
+}
+
+/// Saved sockets in their saved order, then the env socket if checked.
+fn socket_views(settings: &Settings, fetched: Option<&Fetched>) -> Vec<SocketView> {
     let mut sockets: Vec<SocketView> = settings
         .sockets
         .iter()
@@ -239,13 +338,14 @@ pub fn merge(settings: &mut Settings, fetched: &Fetched) -> (Snapshot, bool) {
             status: if !entry.enabled {
                 SocketStatus::Disabled
             } else {
-                outcome_for(&entry.socket.path).map_or(SocketStatus::Unchecked, status_of)
+                outcome_for(fetched, &entry.socket.path).map_or(SocketStatus::Unchecked, status_of)
             },
         })
         .collect();
     sockets.extend(
-        results
+        fetched
             .iter()
+            .flat_map(|f| &f.results)
             .filter(|(t, _)| t.origin == Origin::Env)
             .map(|(t, o)| SocketView {
                 name: t.socket.name.clone(),
@@ -256,17 +356,20 @@ pub fn merge(settings: &mut Settings, fetched: &Fetched) -> (Snapshot, bool) {
                 status: status_of(o),
             }),
     );
+    sockets
+}
 
-    // 3. Live keys, de-duplicated by fingerprint, in socket display order.
-    //    Saved sockets come first, so a key's first socket is a saved one
-    //    whenever possible.
+/// Live keys, de-duplicated by fingerprint, in socket display order. Saved
+/// sockets come first, so a key's first socket is a saved one whenever
+/// possible.
+fn live_keys(sockets: &[SocketView], fetched: Option<&Fetched>) -> Vec<(SshKey, Vec<SocketRef>)> {
     let mut live: Vec<(SshKey, Vec<SocketRef>)> = Vec::new();
     let mut index: HashMap<String, usize> = HashMap::new();
     for view in sockets
         .iter()
         .filter(|v| matches!(v.status, SocketStatus::Online { .. }))
     {
-        let Some(FetchOutcome::Online(keys)) = outcome_for(&view.path) else {
+        let Some(FetchOutcome::Online(keys)) = outcome_for(fetched, &view.path) else {
             continue;
         };
         for key in keys {
@@ -287,83 +390,15 @@ pub fn merge(settings: &mut Settings, fetched: &Fetched) -> (Snapshot, bool) {
             }
         }
     }
-    let live_for = |fingerprint: &str| index.get(fingerprint).map(|&i| &live[i]);
-
-    // 4. Refresh stored copies of configured keys that are online.
-    for configured in &mut settings.keys {
-        let Some((key, refs)) = live_for(&configured.key.fingerprint) else {
-            continue;
-        };
-        if configured.key != *key {
-            configured.key = key.clone();
-            changed = true;
-        }
-        let first = Some(refs[0].path.clone());
-        if configured.last_socket != first {
-            configured.last_socket = first;
-            changed = true;
-        }
-    }
-
-    // 5. Key views.
-    let socket_ref = |path: &Path| SocketRef {
-        name: sockets
-            .iter()
-            .find(|v| v.path == path)
-            .map_or_else(|| path.display().to_string(), |v| v.name.clone()),
-        path: path.to_path_buf(),
-    };
-    let mut keys: Vec<KeyView> = settings
-        .keys
-        .iter()
-        .map(|configured| KeyView {
-            key: configured.key.clone(),
-            config: Some(configured.config.clone()),
-            sockets: live_for(&configured.key.fingerprint)
-                .map(|(_, refs)| refs.clone())
-                .unwrap_or_default(),
-            last_seen: configured.last_socket.as_deref().map(socket_ref),
-            pub_path: None,
-        })
-        .collect();
-    keys.sort_by_cached_key(|k| k.config.as_ref().map(|c| c.name.to_lowercase()));
-    keys.extend(
-        live.iter()
-            .filter(|(key, _)| settings.key(&key.fingerprint).is_none())
-            .map(|(key, refs)| KeyView {
-                key: key.clone(),
-                config: None,
-                sockets: refs.clone(),
-                last_seen: None,
-                pub_path: None,
-            }),
-    );
-
-    let snapshot = Snapshot {
-        sockets,
-        keys,
-        refreshed_at: Some(fetched.at),
-        include_env_socket: settings.include_env_socket,
-        refresh_on_launch: settings.refresh_on_launch,
-        refresh_on_focus: settings.refresh_on_focus,
-        output: OutputStatus::default(),
-    };
-    (snapshot, changed)
+    live
 }
 
-/// The snapshot before any socket check: saved sockets as unchecked (or
-/// disabled) and configured keys with no live sockets. `refreshed_at` is
-/// `None`. Contacts no agent and never changes `settings`.
-pub fn unchecked(settings: &Settings) -> Snapshot {
-    let (mut snapshot, _) = merge(
-        &mut settings.clone(),
-        &Fetched {
-            results: Vec::new(),
-            at: 0,
-        },
-    );
-    snapshot.refreshed_at = None;
-    snapshot
+fn outcome_for<'a>(fetched: Option<&'a Fetched>, path: &Path) -> Option<&'a FetchOutcome> {
+    fetched?
+        .results
+        .iter()
+        .find(|(t, _)| t.socket.path == path)
+        .map(|(_, o)| o)
 }
 
 fn status_of(outcome: &FetchOutcome) -> SocketStatus {
