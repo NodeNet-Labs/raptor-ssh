@@ -1,10 +1,10 @@
 //! The agents' side of a refresh:
 //! 1. [`current_targets`]: which sockets to check.
 //! 2. [`fetch_all`]: query them in parallel.
-//! 3. [`update`]: fold what they report into the settings. No I/O, so it is
-//!    fully unit-tested.
+//! 3. [`live_keys`]: the keys they report, by fingerprint.
 //!
-//! [`crate::view`] then builds what to show.
+//! [`Settings::update_from`] folds that into the settings, and [`crate::view`]
+//! builds what to show.
 
 use std::collections::HashMap;
 use std::io;
@@ -129,33 +129,6 @@ pub fn fetch_all(targets: Vec<Target>) -> Fetched {
     }
 }
 
-/// Fold fetch results into `settings`: configured keys that are online get
-/// their stored key copy and `last_socket` updated. Unconfigured keys are
-/// never saved. Returns whether `settings` changed, so callers only write
-/// the file when needed.
-pub fn update(settings: &mut Settings, fetched: &Fetched) -> bool {
-    let mut changed = false;
-    let live = live_keys(fetched);
-    for configured in &mut settings.keys {
-        let Some((key, refs)) = live
-            .iter()
-            .find(|(key, _)| key.fingerprint == configured.key.fingerprint)
-        else {
-            continue;
-        };
-        if configured.key != *key {
-            configured.key = key.clone();
-            changed = true;
-        }
-        let first = Some(refs[0].path.clone());
-        if configured.last_socket != first {
-            configured.last_socket = first;
-            changed = true;
-        }
-    }
-    changed
-}
-
 /// Live keys, de-duplicated by fingerprint, in target order. Built-in and
 /// custom sockets come before `$SSH_AUTH_SOCK`, so a key's first socket is
 /// one that can go into the ssh config whenever possible.
@@ -224,8 +197,6 @@ pub(crate) mod testutil {
 mod tests {
     use super::testutil::*;
     use super::*;
-    use crate::settings::testutil::{config, key};
-    use std::path::Path;
 
     fn paths(targets: &[Target]) -> Vec<(&str, SocketKind)> {
         targets
@@ -284,38 +255,5 @@ mod tests {
             t
         );
         assert!(f.results.iter().all(|(_, o)| *o == FetchOutcome::Offline));
-    }
-
-    // ---- merge ----
-
-    #[test]
-    fn online_configured_keys_update_their_copy() {
-        let mut s = settings_with(&[sock("A", "/a.sock"), sock("B", "/b.sock")]);
-        s.configure_key(
-            key("x", Some("old")),
-            Some("/a.sock".into()),
-            config("Work", "work"),
-        )
-        .unwrap();
-
-        // Now only in B, with a new comment.
-        let f = fetched(vec![
-            result(
-                sock("A", "/a.sock"),
-                SocketKind::Custom,
-                FetchOutcome::Offline,
-            ),
-            result(
-                sock("B", "/b.sock"),
-                SocketKind::Custom,
-                FetchOutcome::Online(vec![key("x", Some("new"))]),
-            ),
-        ]);
-        let changed = update(&mut s, &f);
-
-        assert!(changed);
-        assert_eq!(s.keys[0].key.comment.as_deref(), Some("new"));
-        assert_eq!(s.keys[0].last_socket.as_deref(), Some(Path::new("/b.sock")));
-        assert!(!update(&mut s, &f));
     }
 }

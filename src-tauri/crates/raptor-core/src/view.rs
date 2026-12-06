@@ -169,7 +169,6 @@ fn output_status(layout: Option<&Layout>, error: Option<String>) -> OutputStatus
 mod tests {
     use super::*;
     use crate::inventory::testutil::*;
-    use crate::inventory::update;
     use crate::settings::testutil::{config, key};
 
     /// The view after a check of exactly the sockets in `fetched`.
@@ -235,7 +234,7 @@ mod tests {
             SocketKind::Custom,
             FetchOutcome::Online(vec![key("x", Some("laptop"))]),
         )]);
-        let changed = update(&mut s, &f);
+        let changed = s.update_from(&f);
         let snap = view_of(&s, &f);
 
         assert!(!changed);
@@ -258,7 +257,7 @@ mod tests {
             SocketKind::Custom,
             FetchOutcome::Offline,
         )]);
-        update(&mut s, &offline);
+        s.update_from(&offline);
         assert!(view_of(&s, &offline).keys.is_empty());
     }
 
@@ -277,7 +276,7 @@ mod tests {
             SocketKind::Custom,
             FetchOutcome::Offline,
         )]);
-        let changed = update(&mut s, &f);
+        let changed = s.update_from(&f);
         let snap = view_of(&s, &f);
 
         assert!(!changed);
@@ -303,7 +302,7 @@ mod tests {
         )
         .unwrap();
         let f = fetched(vec![]);
-        update(&mut s, &f);
+        s.update_from(&f);
         let snap = view_of(&s, &f);
         assert_eq!(
             snap.keys[0].last_seen.as_ref().unwrap().name,
@@ -328,7 +327,7 @@ mod tests {
                 FetchOutcome::Online(vec![key("x", None), key("y", None)]),
             ),
         ]);
-        update(&mut s, &f);
+        s.update_from(&f);
         let snap = view_of(&s, &f);
 
         assert_eq!(snap.keys.len(), 2);
@@ -355,7 +354,7 @@ mod tests {
             SocketKind::Custom,
             FetchOutcome::Online(vec![key("u2", None), key("1", None), key("u1", None)]),
         )]);
-        update(&mut s, &f);
+        s.update_from(&f);
         let snap = view_of(&s, &f);
 
         let order: Vec<_> = snap
@@ -377,7 +376,7 @@ mod tests {
             SocketKind::Custom,
             FetchOutcome::Online(vec![]),
         )]);
-        update(&mut s, &f);
+        s.update_from(&f);
         let json = serde_json::to_value(view_of(&s, &f)).unwrap();
         assert_eq!(
             json["sockets"][0]["status"],

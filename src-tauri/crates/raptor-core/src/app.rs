@@ -132,7 +132,7 @@ impl App {
 
     fn refresh_locked(&self, state: &mut State) -> AppView {
         let fetched = inventory::fetch_all(inventory::current_targets(&state.settings));
-        let changed = inventory::update(&mut state.settings, &fetched);
+        let changed = state.settings.update_from(&fetched);
         state.fetched = Some(fetched);
         let save_error = if changed {
             state.settings.save().err()

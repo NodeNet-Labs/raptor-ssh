@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 
+use crate::inventory::{Fetched, live_keys};
 use crate::settings::{ConfiguredKey, Error, KeyConfig, Settings};
 use raptor_agents::SshKey;
 
@@ -92,6 +93,33 @@ impl Settings {
         self.keys.remove(index);
         Ok(())
     }
+
+    /// Fold a socket check into the configured keys: those online get their
+    /// stored key copy and `last_socket` updated. Unconfigured keys are never
+    /// saved. Returns whether anything changed, so callers only write the
+    /// file when needed.
+    pub fn update_from(&mut self, fetched: &Fetched) -> bool {
+        let mut changed = false;
+        let live = live_keys(fetched);
+        for configured in &mut self.keys {
+            let Some((key, refs)) = live
+                .iter()
+                .find(|(key, _)| key.fingerprint == configured.key.fingerprint)
+            else {
+                continue;
+            };
+            if configured.key != *key {
+                configured.key = key.clone();
+                changed = true;
+            }
+            let first = Some(refs[0].path.clone());
+            if configured.last_socket != first {
+                configured.last_socket = first;
+                changed = true;
+            }
+        }
+        changed
+    }
 }
 
 impl KeyConfig {
@@ -179,6 +207,8 @@ fn is_token(s: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::inventory::testutil::{fetched, result, settings_with, sock};
+    use crate::inventory::{FetchOutcome, SocketKind};
     use crate::settings::testutil::{config, key, sample};
     use std::path::Path;
 
@@ -299,5 +329,36 @@ mod tests {
             k.last_socket.as_deref(),
             Some(Path::new("/tmp/custom.sock"))
         );
+    }
+
+    #[test]
+    fn online_configured_keys_update_their_copy() {
+        let mut s = settings_with(&[sock("A", "/a.sock"), sock("B", "/b.sock")]);
+        s.configure_key(
+            key("x", Some("old")),
+            Some("/a.sock".into()),
+            config("Work", "work"),
+        )
+        .unwrap();
+
+        // Now only in B, with a new comment.
+        let f = fetched(vec![
+            result(
+                sock("A", "/a.sock"),
+                SocketKind::Custom,
+                FetchOutcome::Offline,
+            ),
+            result(
+                sock("B", "/b.sock"),
+                SocketKind::Custom,
+                FetchOutcome::Online(vec![key("x", Some("new"))]),
+            ),
+        ]);
+        let changed = s.update_from(&f);
+
+        assert!(changed);
+        assert_eq!(s.keys[0].key.comment.as_deref(), Some("new"));
+        assert_eq!(s.keys[0].last_socket.as_deref(), Some(Path::new("/b.sock")));
+        assert!(!s.update_from(&f));
     }
 }
