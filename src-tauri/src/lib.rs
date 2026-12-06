@@ -4,6 +4,7 @@ mod fsutil;
 pub mod inventory;
 pub mod output;
 pub mod settings;
+mod sockets;
 
 use tauri::{Manager, WindowEvent};
 

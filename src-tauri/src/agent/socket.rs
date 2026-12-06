@@ -1,6 +1,5 @@
 use std::io;
 use std::os::unix::net::UnixStream;
-use std::path::Path;
 use std::time::Duration;
 
 use super::SshKey;
@@ -10,61 +9,7 @@ use crate::settings::AgentSocket;
 /// How long to wait on a socket before treating the agent as hung.
 const IO_TIMEOUT: Duration = Duration::from_secs(2);
 
-/// Built-in agent socket locations, relative to the home directory.
-#[cfg(target_os = "macos")]
-const DEFAULT_PATHS: &[(&str, &str)] = &[
-    (
-        "1Password",
-        "Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock",
-    ),
-    // Direct download.
-    ("Bitwarden", ".bitwarden-ssh-agent.sock"),
-    // Mac App Store build: sandboxed, so the socket lives in its container.
-    (
-        "Bitwarden (App Store)",
-        "Library/Containers/com.bitwarden.desktop/Data/.bitwarden-ssh-agent.sock",
-    ),
-    ("Proton Pass", ".ssh/proton-pass-ssh-agent.sock"),
-    (
-        "Secretive",
-        "Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh",
-    ),
-];
-
-#[cfg(not(target_os = "macos"))]
-const DEFAULT_PATHS: &[(&str, &str)] = &[
-    ("1Password", ".1password/agent.sock"),
-    ("Bitwarden", ".bitwarden-ssh-agent.sock"),
-];
-
-/// A named SSH agent socket (usually a password manager).
 impl AgentSocket {
-    /// Built-in socket locations for this OS. Used to seed settings; not every
-    /// entry will exist on a given machine. Empty if the home dir is unknown.
-    pub fn defaults() -> Vec<Self> {
-        let Some(home) = dirs::home_dir() else {
-            return Vec::new();
-        };
-        DEFAULT_PATHS
-            .iter()
-            .map(|(name, rel)| Self::new(*name, home.join(rel)))
-            .collect()
-    }
-
-    /// Whether `path` is one of this OS's built-in locations.
-    pub fn is_builtin(path: &Path) -> bool {
-        Self::defaults().iter().any(|d| d.path == path)
-    }
-
-    /// The socket named by `$SSH_AUTH_SOCK`, if set.
-    ///
-    /// Not part of [`defaults`](Self::defaults) and should not be persisted:
-    /// on macOS this path is randomised per login session.
-    pub fn from_env() -> Option<Self> {
-        let path = std::env::var_os("SSH_AUTH_SOCK").filter(|p| !p.is_empty())?;
-        Some(Self::new("SSH_AUTH_SOCK", path))
-    }
-
     /// The subset of `sockets` that currently accept connections.
     pub fn discover(sockets: &[Self]) -> Vec<Self> {
         sockets.iter().filter(|s| s.is_online()).cloned().collect()
@@ -100,7 +45,7 @@ mod tests {
     use crate::agent::protocol::testutil::{frame, identities_answer, put_string};
     use std::io::{Read, Write};
     use std::os::unix::net::UnixListener;
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::thread;
 
