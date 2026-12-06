@@ -26,14 +26,12 @@ pub fn write_atomic(path: &Path, bytes: &[u8], mode: Option<u32>) -> io::Result<
 }
 
 /// Like [`write_atomic`], but does nothing if the file already has exactly
-/// this content. Returns whether it wrote.
-pub fn write_if_changed(path: &Path, bytes: &[u8], mode: u32) -> io::Result<bool> {
+/// this content.
+pub fn write_if_changed(path: &Path, bytes: &[u8], mode: u32) -> io::Result<()> {
     match fs::read(path) {
-        Ok(existing) if existing == bytes => Ok(false),
-        Ok(_) => write_atomic(path, bytes, Some(mode)).map(|_| true),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => {
-            write_atomic(path, bytes, Some(mode)).map(|_| true)
-        }
+        Ok(existing) if existing == bytes => Ok(()),
+        Ok(_) => write_atomic(path, bytes, Some(mode)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => write_atomic(path, bytes, Some(mode)),
         Err(e) => Err(e),
     }
 }

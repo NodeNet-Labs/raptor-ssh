@@ -152,31 +152,21 @@ pub fn render(settings: &Settings, layout: &Layout) -> Rendered {
     Rendered { config, keys }
 }
 
-/// What [`write`] changed.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub struct WriteReport {
-    pub written: Vec<PathBuf>,
-    pub removed: Vec<PathBuf>,
-}
-
 /// Write the rendered files, skipping unchanged ones, then delete `.pub`
 /// files in `keys/` that no longer belong to a configured key. Other files
 /// in these directories are left alone.
-pub fn write(rendered: &Rendered, layout: &Layout) -> io::Result<WriteReport> {
+pub fn write(rendered: &Rendered, layout: &Layout) -> io::Result<()> {
     let keys_dir = layout.keys_dir();
     ensure_dir(&layout.dir, DIR_MODE)?;
     ensure_dir(&keys_dir, DIR_MODE)?;
 
-    let mut report = WriteReport::default();
-    let config_path = layout.config_path();
-    if write_if_changed(&config_path, rendered.config.as_bytes(), CONFIG_MODE)? {
-        report.written.push(config_path);
-    }
+    write_if_changed(
+        &layout.config_path(),
+        rendered.config.as_bytes(),
+        CONFIG_MODE,
+    )?;
     for (stem, content) in &rendered.keys {
-        let path = layout.pub_path(stem);
-        if write_if_changed(&path, content.as_bytes(), PUB_MODE)? {
-            report.written.push(path);
-        }
+        write_if_changed(&layout.pub_path(stem), content.as_bytes(), PUB_MODE)?;
     }
 
     let keep: HashSet<&str> = rendered.keys.keys().map(String::as_str).collect();
@@ -190,10 +180,9 @@ pub fn write(rendered: &Rendered, layout: &Layout) -> io::Result<WriteReport> {
             && path.is_file();
         if stale {
             fs::remove_file(&path)?;
-            report.removed.push(path);
         }
     }
-    Ok(report)
+    Ok(())
 }
 
 // ---- ~/.ssh/config ----
@@ -605,8 +594,7 @@ Host github-work
         let l = Layout::new(temp_home());
         let rendered = render(&sample(), &l);
 
-        let report = write(&rendered, &l).unwrap();
-        assert_eq!(report.written.len(), 4);
+        write(&rendered, &l).unwrap();
         assert_eq!(
             fs::read_to_string(l.config_path()).unwrap(),
             rendered.config
@@ -622,7 +610,10 @@ Host github-work
         assert_eq!(mode(&l.config_path()), 0o600);
         assert_eq!(mode(&l.pub_path("home-nas")), 0o644);
 
-        assert_eq!(write(&rendered, &l).unwrap(), WriteReport::default());
+        let modified = |p: &Path| fs::metadata(p).unwrap().modified().unwrap();
+        let before = modified(&l.config_path());
+        write(&rendered, &l).unwrap();
+        assert_eq!(modified(&l.config_path()), before);
         let _ = fs::remove_dir_all(&l.home);
     }
 
@@ -645,14 +636,9 @@ Host github-work
         )
         .unwrap();
 
-        let report = write(&render(&s, &l), &l).unwrap();
-        let mut removed: Vec<_> = report
-            .removed
-            .iter()
-            .map(|p| p.file_name().unwrap().to_owned())
-            .collect();
-        removed.sort();
-        assert_eq!(removed, vec!["home-nas.pub", "work-github.pub"]);
+        write(&render(&s, &l), &l).unwrap();
+        assert!(!l.pub_path("home-nas").exists());
+        assert!(!l.pub_path("work-github").exists());
         assert!(l.pub_path("work").exists());
         assert!(l.keys_dir().join("notes.txt").exists());
         let _ = fs::remove_dir_all(&l.home);
