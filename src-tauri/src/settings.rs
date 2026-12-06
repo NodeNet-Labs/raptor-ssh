@@ -4,8 +4,11 @@
 //! not been configured are never stored here; they only exist while an online
 //! agent reports them.
 //!
-//! This module holds the stored types and the file; the rules for editing
-//! them live in [`crate::sockets`] and [`crate::keys`].
+//! This file holds the stored types. The rest is split by concern:
+//! - `file`: reading and writing `settings.json`.
+//! - [`SettingsStore`]: the one in-memory copy, kept in step with the file.
+//! - `sockets`: rules for editing the agent sockets.
+//! - `keys`: rules for editing the configured keys.
 
 mod file;
 mod keys;
@@ -112,7 +115,7 @@ impl Default for Settings {
     }
 }
 
-pub(crate) fn err(kind: io::ErrorKind, msg: impl Into<String>) -> io::Error {
+fn err(kind: io::ErrorKind, msg: impl Into<String>) -> io::Error {
     io::Error::new(kind, msg.into())
 }
 
