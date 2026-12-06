@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::agent::{AgentSocket, SshKey};
 
-pub use file::LoadStatus;
+use file::LoadStatus;
 pub use keys::RESERVED_OPTIONS;
 pub use store::SettingsStore;
 

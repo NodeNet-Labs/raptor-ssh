@@ -13,7 +13,7 @@ use crate::fsutil::{with_suffix, write_atomic};
 
 /// How [`Settings::load`] found the file.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum LoadStatus {
+pub(super) enum LoadStatus {
     Loaded,
     /// No file yet; defaults were returned and nothing was written.
     Missing,
@@ -38,7 +38,7 @@ impl Settings {
             })
     }
 
-    pub fn load(path: &Path) -> io::Result<(Self, LoadStatus)> {
+    pub(super) fn load(path: &Path) -> io::Result<(Self, LoadStatus)> {
         let bytes = match fs::read(path) {
             Ok(bytes) => bytes,
             Err(e) if e.kind() == io::ErrorKind::NotFound => {
@@ -85,7 +85,7 @@ impl Settings {
     }
 
     /// Write atomically: a temp file in the same directory, then rename.
-    pub fn save(&self, path: &Path) -> io::Result<()> {
+    pub(super) fn save(&self, path: &Path) -> io::Result<()> {
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir)?;
         }
