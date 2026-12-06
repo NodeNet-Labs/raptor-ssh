@@ -26,11 +26,14 @@ Dependencies point one way: `raptor-agents` ← `raptor-core` ← the Tauri crat
 ### raptor-agents
 - `key`: `SshKey` (algorithm, base64 blob, SHA256 fingerprint, comment).
 - `protocol`: the ssh-agent wire format (request identities, parse answer).
-- `locations`: `AgentSocket` and the built-in locations per OS
-  (`cfg(target_os)` tables).
+- `locations`: `AgentSocket`, what makes a valid user-added socket, and the
+  built-in locations per OS (`cfg(target_os)` tables).
 - `transport`: `fetch_keys(path)`, with one `cfg`'d function per OS family:
   Unix sockets on macOS/Linux, the named pipe on Windows. This is the only
   place that knows how an agent is reached.
+- `inventory`: the agents' side of a refresh: which sockets to check (the
+  built-in locations, never stored; custom sockets; `$SSH_AUTH_SOCK`),
+  checking them in parallel, and the live keys they report.
 
 `SshKey` and `AgentSocket` are serialized into `settings.json`, so changing
 their serde shape changes the settings file format.
@@ -38,15 +41,15 @@ their serde shape changes the settings file format.
 ### raptor-core
 - `settings`: the persistent state in `<config dir>/raptor-ssh/settings.json`
   (`Settings`: `prefs`, custom sockets, configured keys), the edit rules,
-  loading (`Settings::open`) and atomic saving. Everything the app stores
-  permanently lives here. Only the app writes the file: one that won't parse
-  is moved aside and the app starts from defaults; one that can't be read
-  turns saving and ssh file generation off for the session.
-- `files`: atomic writes, directory creation, Unix permissions (no-op
+  merging a socket check into the configured keys (`Settings::update_from`),
+  loading (`Settings::open`) and saving (`Settings::save`). Everything the app
+  stores permanently lives here. `Settings` owns its `SettingsFile`, created
+  at startup and never serialized. A file that can't be read or won't parse
+  is moved aside and the app starts from defaults; if it can't be moved
+  either, or there is no config folder, the app doesn't start.
+- `files`: `SettingsFile` (read, atomic save that skips unchanged content,
+  backup), atomic writes, directory creation, Unix permissions (no-op
   elsewhere), `~` expansion, the clock.
-- `inventory`: the agents' side of a refresh: which sockets to check (the
-  built-in locations, never stored; custom sockets; `$SSH_AUTH_SOCK`),
-  checking them in parallel, and merging what they report into the settings.
 - `view`: `AppView`, everything the UI renders, built from the settings and
   the last check.
 - `output`: renders and writes the generated ssh files; `~/.ssh/config`
@@ -58,7 +61,7 @@ their serde shape changes the settings file format.
 - Every command returns the new `AppView`; the backend never pushes events.
   The frontend decides when to refresh (at launch if enabled, and the Refresh
   button) and holds no state of its own.
-- I/O is kept at the edges: `inventory::update`, `view::build` (apart from
+- I/O is kept at the edges: `Settings::update_from`, `view::build` (apart from
   reading `~/.ssh/config`) and `output::render` carry the bulk of the tests.
 - Error messages shown in the UI are full sentences built in `raptor-core`.
 - Platform differences go behind `cfg` inside the module that owns them
