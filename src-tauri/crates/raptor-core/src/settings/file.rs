@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 
 use super::{CURRENT_VERSION, Settings};
-use crate::fsutil::{unix_now, with_suffix, write_atomic};
+use crate::files::{unix_now, with_suffix, write_atomic};
 
 /// How [`Settings::load`] found the file.
 #[derive(Debug, Clone, PartialEq, Eq)]

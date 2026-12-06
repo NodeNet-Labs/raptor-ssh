@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::fsutil::{ensure_dir, mode_of, unix_now, write_atomic, write_if_changed};
+use crate::files::{ensure_dir, mode_of, unix_now, write_atomic, write_if_changed};
 use crate::settings::{ConfiguredKey, Settings};
 
 const DIR_MODE: u32 = 0o700;

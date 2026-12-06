@@ -13,7 +13,7 @@ use std::thread;
 
 use serde::Serialize;
 
-use crate::fsutil::unix_now;
+use crate::files::unix_now;
 use crate::settings::{KeyConfig, Settings};
 use raptor_agents::{AgentSocket, SshKey, fetch_keys};
 

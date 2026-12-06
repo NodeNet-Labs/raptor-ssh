@@ -22,10 +22,7 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-raptor-agents = { path = "crates/raptor-agents" }
-dirs = "7.0.0"
-thiserror = "2.0.21"
+raptor-core = { version = "0.1.1", path = "crates/raptor-core" }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
@@ -35,6 +32,3 @@ lto = true
 opt-level = 3
 panic = "abort"
 strip = true
-
-[dev-dependencies]
-tempfile = "3.27.0"

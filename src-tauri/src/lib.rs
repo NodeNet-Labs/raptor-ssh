@@ -1,9 +1,4 @@
-mod app;
 mod commands;
-mod fsutil;
-mod inventory;
-mod output;
-mod settings;
 
 use tauri::{Manager, WindowEvent};
 

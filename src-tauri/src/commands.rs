@@ -6,9 +6,7 @@ use std::path::PathBuf;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::app::{App, AppEvent, Snapshot};
-use crate::output::{IncludeOutcome, Layout};
-use crate::settings::{KeyConfig, Settings};
+use raptor_core::{App, AppEvent, IncludeOutcome, KeyConfig, Layout, Settings, Snapshot};
 
 pub const SNAPSHOT_EVENT: &str = "snapshot-updated";
 /// Sent when a socket check begins (not for re-merges); the next
