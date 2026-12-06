@@ -105,11 +105,12 @@ impl Settings {
 mod tests {
     use super::*;
     use crate::agent::SshKey;
-    use crate::settings::testutil::{config, key, sample, temp_dir};
+    use crate::settings::testutil::{config, key, sample};
 
     #[test]
     fn missing_file_gives_defaults_without_writing() {
-        let path = temp_dir().join("settings.json");
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
         let (settings, status) = Settings::load(&path).unwrap();
         assert_eq!(settings, Settings::default());
         assert_eq!(status, LoadStatus::Missing);
@@ -118,8 +119,8 @@ mod tests {
 
     #[test]
     fn save_then_load_round_trips() {
-        let dir = temp_dir();
-        let path = dir.join("nested").join("settings.json");
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("nested").join("settings.json");
         let settings = sample();
         settings.save(&path).unwrap();
 
@@ -127,7 +128,6 @@ mod tests {
         let (loaded, status) = Settings::load(&path).unwrap();
         assert_eq!(status, LoadStatus::Loaded);
         assert_eq!(loaded, settings);
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
@@ -161,8 +161,8 @@ mod tests {
 
     #[test]
     fn missing_fields_use_defaults() {
-        let path = temp_dir().join("settings.json");
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
         fs::write(
             &path,
             r#"{ "sockets": [ { "name": "X", "path": "/tmp/x.sock" } ] }"#,
@@ -176,15 +176,14 @@ mod tests {
         assert!(settings.refresh_on_launch);
         assert!(!settings.refresh_on_focus);
         assert!(settings.sockets[0].enabled);
-        let _ = fs::remove_dir_all(path.parent().unwrap());
     }
 
     #[test]
     fn corrupt_file_is_moved_aside() {
         // Invalid JSON, and valid JSON with the wrong types.
         for contents in ["{ not json", r#"{ "sockets": "nope" }"#] {
-            let path = temp_dir().join("settings.json");
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("settings.json");
             fs::write(&path, contents).unwrap();
 
             let (settings, status) = Settings::load(&path).unwrap();
@@ -194,26 +193,25 @@ mod tests {
             };
             assert!(!path.exists());
             assert_eq!(fs::read_to_string(&backup).unwrap(), contents);
-            let _ = fs::remove_dir_all(path.parent().unwrap());
         }
     }
 
     #[test]
     fn newer_version_is_left_untouched() {
-        let path = temp_dir().join("settings.json");
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
         let contents = r#"{ "version": 99, "sockets": "future format" }"#;
         fs::write(&path, contents).unwrap();
 
         let e = Settings::load(&path).unwrap_err();
         assert_eq!(e.kind(), io::ErrorKind::InvalidData);
         assert_eq!(fs::read_to_string(&path).unwrap(), contents);
-        let _ = fs::remove_dir_all(path.parent().unwrap());
     }
 
     #[test]
     fn hand_edited_duplicates_are_dropped() {
-        let path = temp_dir().join("settings.json");
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
         let mut settings = sample();
         settings.sockets.push(settings.sockets[0].clone());
         settings.keys.push(settings.keys[0].clone());
@@ -222,6 +220,5 @@ mod tests {
         let (loaded, _) = Settings::load(&path).unwrap();
         assert_eq!(loaded.sockets.len(), 1);
         assert_eq!(loaded.keys.len(), 1);
-        let _ = fs::remove_dir_all(path.parent().unwrap());
     }
 }

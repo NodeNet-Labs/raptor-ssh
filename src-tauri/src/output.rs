@@ -416,16 +416,6 @@ mod tests {
     use crate::agent::{AgentSocket, SshKey};
     use crate::settings::KeyConfig;
     use std::os::unix::fs::symlink;
-    use std::sync::atomic::{AtomicU32, Ordering};
-
-    fn temp_home() -> PathBuf {
-        static N: AtomicU32 = AtomicU32::new(0);
-        let n = N.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!("raptor-output-{}-{n}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        dir
-    }
 
     fn layout() -> Layout {
         Layout::new(PathBuf::from("/Users/me"))
@@ -591,7 +581,8 @@ Host github-work
 
     #[test]
     fn writes_files_with_permissions_and_is_idempotent() {
-        let l = Layout::new(temp_home());
+        let home = tempfile::tempdir().unwrap();
+        let l = Layout::new(home.path().to_path_buf());
         let rendered = render(&sample(), &l);
 
         write(&rendered, &l).unwrap();
@@ -614,12 +605,12 @@ Host github-work
         let before = modified(&l.config_path());
         write(&rendered, &l).unwrap();
         assert_eq!(modified(&l.config_path()), before);
-        let _ = fs::remove_dir_all(&l.home);
     }
 
     #[test]
     fn removes_stale_pub_files_only() {
-        let l = Layout::new(temp_home());
+        let home = tempfile::tempdir().unwrap();
+        let l = Layout::new(home.path().to_path_buf());
         let mut s = sample();
         write(&render(&s, &l), &l).unwrap();
         fs::write(l.keys_dir().join("notes.txt"), "mine").unwrap();
@@ -641,7 +632,6 @@ Host github-work
         assert!(!l.pub_path("work-github").exists());
         assert!(l.pub_path("work").exists());
         assert!(l.keys_dir().join("notes.txt").exists());
-        let _ = fs::remove_dir_all(&l.home);
     }
 
     // ---- include detection ----
@@ -681,7 +671,8 @@ Host github-work
 
     #[test]
     fn add_include_creates_missing_config_without_backup() {
-        let l = Layout::new(temp_home());
+        let home = tempfile::tempdir().unwrap();
+        let l = Layout::new(home.path().to_path_buf());
         assert_eq!(
             add_include(&l).unwrap(),
             IncludeOutcome::Added { backup: None }
@@ -697,12 +688,12 @@ Host github-work
             0o600
         );
         assert_eq!(include_status(&l), Some(true));
-        let _ = fs::remove_dir_all(&l.home);
     }
 
     #[test]
     fn add_include_backs_up_and_prepends() {
-        let l = Layout::new(temp_home());
+        let home = tempfile::tempdir().unwrap();
+        let l = Layout::new(home.path().to_path_buf());
         fs::create_dir_all(l.home.join(".ssh")).unwrap();
         let original = "Host old\n  User me\n";
         fs::write(l.main_config(), original).unwrap();
@@ -743,12 +734,12 @@ Host github-work
             })
             .count();
         assert_eq!(backups, 1);
-        let _ = fs::remove_dir_all(&l.home);
     }
 
     #[test]
     fn add_include_writes_through_symlinks() {
-        let l = Layout::new(temp_home());
+        let home = tempfile::tempdir().unwrap();
+        let l = Layout::new(home.path().to_path_buf());
         fs::create_dir_all(l.home.join(".ssh")).unwrap();
         let real = l.home.join("dotfiles-ssh-config");
         fs::write(&real, "Host a\n").unwrap();
@@ -766,18 +757,16 @@ Host github-work
                 .unwrap()
                 .starts_with("# Added by Raptor SSH\n")
         );
-        let _ = fs::remove_dir_all(&l.home);
     }
 
     #[test]
     fn backup_names_never_collide() {
-        let dir = temp_home();
-        let first = backup_path(&dir, 0);
+        let dir = tempfile::tempdir().unwrap();
+        let first = backup_path(dir.path(), 0);
         fs::write(&first, "").unwrap();
-        let second = backup_path(&dir, 0);
+        let second = backup_path(dir.path(), 0);
         assert_ne!(first, second);
         assert!(second.to_string_lossy().ends_with("-utc-1"));
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

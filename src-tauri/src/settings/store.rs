@@ -134,13 +134,12 @@ impl SettingsStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::settings::testutil::temp_dir;
     use std::fs;
 
     #[test]
     fn update_is_refused_when_read_only_and_file_untouched() {
-        let path = temp_dir().join("settings.json");
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
         let contents = r#"{ "version": 99 }"#;
         fs::write(&path, contents).unwrap();
 
@@ -155,12 +154,12 @@ mod tests {
                 .is_err()
         );
         assert_eq!(fs::read_to_string(&path).unwrap(), contents);
-        let _ = fs::remove_dir_all(path.parent().unwrap());
     }
 
     #[test]
     fn failed_edit_changes_neither_memory_nor_file() {
-        let path = temp_dir().join("settings.json");
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
         let store = SettingsStore::open(Ok(path.clone()));
 
         let result = store.update(|s| {
