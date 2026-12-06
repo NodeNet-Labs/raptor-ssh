@@ -20,7 +20,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use crate::agent::SshKey;
 use crate::inventory::{self, Fetched, Snapshot};
 use crate::output::{self, IncludeOutcome, Layout, OutputStatus};
-use crate::settings::{AgentSocket, KeyConfig, LoadStatus, Settings};
+use crate::settings::{AgentSocket, KeyConfig, Settings, SettingsStore};
 use crate::sockets::expand_tilde;
 
 pub const SNAPSHOT_EVENT: &str = "snapshot-updated";
@@ -32,14 +32,7 @@ pub const REFRESH_STARTED_EVENT: &str = "refresh-started";
 const FOCUS_DEBOUNCE: Duration = Duration::from_secs(2);
 
 pub struct AppState {
-    settings_path: PathBuf,
-    settings: Mutex<Settings>,
-    /// Shown to the user, e.g. "settings were corrupt and have been reset".
-    warning: Option<String>,
-    /// Set when the settings file can't safely be written (unknown location,
-    /// or written by a newer version). Edits are refused instead of
-    /// overwriting it.
-    read_only: bool,
+    settings: SettingsStore,
     live: Mutex<Live>,
     /// Held for the whole of a refresh or re-merge so they never interleave
     /// (an older result can't overwrite a newer one). Holds the time the last
@@ -67,50 +60,18 @@ struct Live {
 
 impl AppState {
     pub fn load() -> Self {
-        let mut recovered = false;
-        let (settings_path, settings, warning, read_only) = match Settings::default_path() {
-            Err(e) => (
-                PathBuf::new(),
-                Settings::default(),
-                Some(e.to_string()),
-                true,
-            ),
-            Ok(path) => match Settings::load(&path) {
-                Ok((settings, LoadStatus::Loaded | LoadStatus::Missing)) => {
-                    (path, settings, None, false)
-                }
-                Ok((settings, LoadStatus::Recovered { backup, reason })) => {
-                    let warning = format!(
-                        "Your settings file couldn't be read ({reason}). It was moved to {} \
-                         and Raptor SSH started with fresh settings.",
-                        backup.display()
-                    );
-                    recovered = true;
-                    (path, settings, Some(warning), false)
-                }
-                Err(e) => {
-                    let warning = format!(
-                        "Couldn't load settings from {}: {e}. Changes won't be saved.",
-                        path.display()
-                    );
-                    (path, Settings::default(), Some(warning), true)
-                }
-            },
-        };
-
+        let settings = SettingsStore::open(Settings::default_path());
+        let generate_enabled = !settings.is_read_only() && !settings.was_recovered();
         let state = Self {
-            settings_path,
-            settings: Mutex::new(settings),
-            warning,
-            read_only,
+            settings,
             live: Mutex::new(Live::default()),
             refresh_lock: Mutex::new(None),
             layout: Layout::from_home_dir().ok(),
-            generate_enabled: AtomicBool::new(!read_only && !recovered),
+            generate_enabled: AtomicBool::new(generate_enabled),
             output_error: Mutex::new(None),
         };
         // Recreate the files in case they were deleted by hand.
-        state.generate(&lock(&state.settings));
+        state.settings.read(|settings| state.generate(settings));
         state
     }
 
@@ -157,12 +118,11 @@ impl AppState {
 
     /// Caller must hold `refresh_lock`.
     fn apply_unchecked(&self, app: &AppHandle) -> Snapshot {
-        let snapshot = {
-            let settings = lock(&self.settings);
-            let mut snapshot = inventory::unchecked(&settings);
-            self.annotate(&mut snapshot, &settings);
+        let snapshot = self.settings.read(|settings| {
+            let mut snapshot = inventory::unchecked(settings);
+            self.annotate(&mut snapshot, settings);
             snapshot
-        };
+        });
         *lock(&self.live) = Live {
             fetched: None,
             snapshot: Some(snapshot.clone()),
@@ -172,18 +132,18 @@ impl AppState {
     }
 
     fn refresh_on_launch(&self) -> bool {
-        lock(&self.settings).refresh_on_launch
+        self.settings.read(|s| s.refresh_on_launch)
     }
 
     fn refresh_on_focus(&self) -> bool {
-        lock(&self.settings).refresh_on_focus
+        self.settings.read(|s| s.refresh_on_focus)
     }
 
     /// Caller must hold `refresh_lock`.
     fn fetch_and_apply(&self, app: &AppHandle) -> Snapshot {
         let _ = app.emit(REFRESH_STARTED_EVENT, ());
         // Settings lock is released before any socket I/O.
-        let targets = inventory::current_targets(&lock(&self.settings));
+        let targets = self.settings.read(inventory::current_targets);
         let fetched = inventory::fetch_all(targets);
         self.apply(app, fetched)
     }
@@ -191,14 +151,12 @@ impl AppState {
     /// Caller must hold `refresh_lock`.
     fn apply(&self, app: &AppHandle, fetched: Fetched) -> Snapshot {
         let snapshot = {
-            let mut settings = lock(&self.settings);
-            let (mut snapshot, changed) = inventory::merge(&mut settings, &fetched);
-            if changed && !self.read_only {
+            let (settings, mut snapshot, saved) = self
+                .settings
+                .sync(|settings| inventory::merge(settings, &fetched));
+            if saved {
                 // A key's comment or socket may have changed: regenerate.
-                match settings.save(&self.settings_path) {
-                    Ok(()) => self.generate(&settings),
-                    Err(e) => eprintln!("raptor-ssh: failed to save settings: {e}"),
-                }
+                self.generate(&settings);
             }
             self.annotate(&mut snapshot, &settings);
             snapshot
@@ -211,24 +169,13 @@ impl AppState {
         snapshot
     }
 
-    /// Apply `f` to a copy of the settings and save it; the in-memory
-    /// settings only change if both succeed.
+    /// Apply `f` to a copy of the settings and save it (see
+    /// [`SettingsStore::update`]), then regenerate the ssh files.
     fn update_settings(
         &self,
         f: impl FnOnce(&mut Settings) -> io::Result<()>,
     ) -> Result<(), String> {
-        if self.read_only {
-            return Err(self
-                .warning
-                .clone()
-                .unwrap_or_else(|| "settings are read-only".into()));
-        }
-        let mut settings = lock(&self.settings);
-        let mut next = settings.clone();
-        f(&mut next).map_err(|e| e.to_string())?;
-        next.save(&self.settings_path)
-            .map_err(|e| format!("couldn't save settings: {e}"))?;
-        *settings = next;
+        let settings = self.settings.update(f)?;
         self.generate_enabled.store(true, Ordering::Relaxed);
         self.generate(&settings);
         Ok(())
@@ -277,8 +224,11 @@ impl AppState {
     /// A key to configure: the saved copy if configured, else the live one
     /// (with the socket it's on).
     fn find_key(&self, fingerprint: &str) -> Option<(SshKey, Option<PathBuf>)> {
-        if let Some(configured) = lock(&self.settings).key(fingerprint) {
-            return Some((configured.key.clone(), None));
+        if let Some(key) = self
+            .settings
+            .read(|s| s.key(fingerprint).map(|c| c.key.clone()))
+        {
+            return Some((key, None));
         }
         lock(&self.live)
             .snapshot
@@ -327,7 +277,7 @@ pub fn get_snapshot(state: State<'_, AppState>) -> Option<Snapshot> {
 /// A problem loading the settings file, to show once at startup.
 #[tauri::command(rename_all = "snake_case")]
 pub fn get_settings_warning(state: State<'_, AppState>) -> Option<String> {
-    state.warning.clone()
+    state.settings.warning().map(str::to_owned)
 }
 
 #[tauri::command(rename_all = "snake_case")]
