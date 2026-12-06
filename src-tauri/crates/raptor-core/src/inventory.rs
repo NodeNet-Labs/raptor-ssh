@@ -288,8 +288,6 @@ mod tests {
 
     // ---- merge ----
 
-    // ---- merge ----
-
     #[test]
     fn online_configured_keys_update_their_copy() {
         let mut s = settings_with(&[sock("A", "/a.sock"), sock("B", "/b.sock")]);
