@@ -1,4 +1,4 @@
-//! Small file helpers shared by settings and generated output.
+//! Small file and path helpers shared by settings, generated output and the app.
 
 use std::fs;
 use std::io::{self, Write};
@@ -47,4 +47,33 @@ pub fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     let mut s = path.as_os_str().to_owned();
     s.push(suffix);
     PathBuf::from(s)
+}
+
+/// A socket path as typed by the user: trimmed, with a leading `~` or `~/`
+/// meaning the home directory.
+pub fn expand_tilde(path: &str) -> PathBuf {
+    let path = path.trim();
+    let home = dirs::home_dir();
+    match (path, home) {
+        ("~", Some(home)) => home,
+        (p, Some(home)) if p.starts_with("~/") => home.join(&p[2..]),
+        (p, _) => PathBuf::from(p),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tilde_expansion() {
+        let home = dirs::home_dir().unwrap();
+        assert_eq!(expand_tilde("~"), home);
+        assert_eq!(
+            expand_tilde(" ~/.ssh/agent.sock "),
+            home.join(".ssh/agent.sock")
+        );
+        assert_eq!(expand_tilde("/abs/~/x"), PathBuf::from("/abs/~/x"));
+        assert_eq!(expand_tilde("~other/x"), PathBuf::from("~other/x"));
+    }
 }

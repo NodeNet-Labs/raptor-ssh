@@ -15,9 +15,10 @@ use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::{Duration, Instant};
 
 use crate::agent::{AgentSocket, SshKey};
+use crate::fsutil::expand_tilde;
 use crate::inventory::{self, Fetched, Snapshot};
 use crate::output::{self, IncludeOutcome, Layout, OutputStatus};
-use crate::settings::{KeyConfig, Settings, SettingsStore, expand_tilde};
+use crate::settings::{KeyConfig, Settings, SettingsStore};
 
 /// Focus refreshes are skipped if the last refresh finished this recently.
 const FOCUS_DEBOUNCE: Duration = Duration::from_secs(2);

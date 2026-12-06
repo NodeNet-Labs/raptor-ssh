@@ -2,7 +2,7 @@
 //! enabling and removing them.
 
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::agent::AgentSocket;
 use crate::settings::{Settings, SocketEntry, err};
@@ -95,18 +95,6 @@ impl Settings {
             .iter_mut()
             .find(|s| s.socket.path == path)
             .ok_or_else(|| socket_not_found(path))
-    }
-}
-
-/// A socket path as typed by the user: trimmed, with a leading `~` or `~/`
-/// meaning the home directory.
-pub fn expand_tilde(path: &str) -> PathBuf {
-    let path = path.trim();
-    let home = dirs::home_dir();
-    match (path, home) {
-        ("~", Some(home)) => home,
-        (p, Some(home)) if p.starts_with("~/") => home.join(&p[2..]),
-        (p, _) => PathBuf::from(p),
     }
 }
 
@@ -215,17 +203,5 @@ mod tests {
             assert_eq!(e.kind(), io::ErrorKind::InvalidInput);
             s.set_socket_enabled(&path, false).unwrap();
         }
-    }
-
-    #[test]
-    fn tilde_expansion() {
-        let home = dirs::home_dir().unwrap();
-        assert_eq!(expand_tilde("~"), home);
-        assert_eq!(
-            expand_tilde(" ~/.ssh/agent.sock "),
-            home.join(".ssh/agent.sock")
-        );
-        assert_eq!(expand_tilde("/abs/~/x"), PathBuf::from("/abs/~/x"));
-        assert_eq!(expand_tilde("~other/x"), PathBuf::from("~other/x"));
     }
 }
