@@ -1,12 +1,11 @@
 use std::io;
 use std::os::unix::net::UnixStream;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
-
-use serde::{Deserialize, Serialize};
 
 use super::SshKey;
 use super::protocol;
+use crate::settings::AgentSocket;
 
 /// How long to wait on a socket before treating the agent as hung.
 const IO_TIMEOUT: Duration = Duration::from_secs(2);
@@ -39,20 +38,7 @@ const DEFAULT_PATHS: &[(&str, &str)] = &[
 ];
 
 /// A named SSH agent socket (usually a password manager).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct AgentSocket {
-    pub name: String,
-    pub path: PathBuf,
-}
-
 impl AgentSocket {
-    pub fn new(name: impl Into<String>, path: impl Into<PathBuf>) -> Self {
-        Self {
-            name: name.into(),
-            path: path.into(),
-        }
-    }
-
     /// Built-in socket locations for this OS. Used to seed settings; not every
     /// entry will exist on a given machine. Empty if the home dir is unknown.
     pub fn defaults() -> Vec<Self> {
@@ -114,6 +100,7 @@ mod tests {
     use crate::agent::protocol::testutil::{frame, identities_answer, put_string};
     use std::io::{Read, Write};
     use std::os::unix::net::UnixListener;
+    use std::path::PathBuf;
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::thread;
 

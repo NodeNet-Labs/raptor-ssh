@@ -17,10 +17,10 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::agent::{AgentSocket, SshKey};
+use crate::agent::SshKey;
 use crate::inventory::{self, Fetched, Snapshot};
 use crate::output::{self, IncludeOutcome, Layout, OutputStatus};
-use crate::settings::{KeyConfig, LoadStatus, Settings};
+use crate::settings::{AgentSocket, KeyConfig, LoadStatus, Settings};
 
 pub const SNAPSHOT_EVENT: &str = "snapshot-updated";
 /// Sent when a socket check begins (not for re-merges); the next

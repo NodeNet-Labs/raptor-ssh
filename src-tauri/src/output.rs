@@ -431,8 +431,8 @@ fn utc_stamp(unix_secs: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::agent::{AgentSocket, SshKey};
-    use crate::settings::KeyConfig;
+    use crate::agent::SshKey;
+    use crate::settings::{AgentSocket, KeyConfig};
     use std::os::unix::fs::symlink;
     use std::sync::atomic::{AtomicU32, Ordering};
 

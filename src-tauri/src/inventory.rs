@@ -14,9 +14,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
-use crate::agent::{AgentSocket, SshKey};
+use crate::agent::SshKey;
 use crate::output::OutputStatus;
-use crate::settings::{KeyConfig, Settings};
+use crate::settings::{AgentSocket, KeyConfig, Settings};
 
 /// Why a socket is being checked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

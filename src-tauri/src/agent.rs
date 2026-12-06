@@ -1,7 +1,7 @@
 //! Talking to SSH agents (password managers) over their Unix sockets.
 //!
 //! - [`SshKey`]: a public key as reported by an agent, with its fingerprint.
-//! - [`AgentSocket`]: a named agent socket that can be probed and queried.
+//! - Querying an [`AgentSocket`](crate::settings::AgentSocket) for its keys.
 
 mod key;
 mod protocol;
@@ -9,5 +9,3 @@ mod protocol;
 mod socket;
 
 pub use key::SshKey;
-#[cfg(unix)]
-pub use socket::AgentSocket;
