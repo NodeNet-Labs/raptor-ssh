@@ -81,28 +81,6 @@ pub async fn add_socket(app: AppHandle, name: String, path: String) -> Result<Ap
 }
 
 #[tauri::command(rename_all = "snake_case")]
-pub async fn update_socket(
-    app: AppHandle,
-    path: PathBuf,
-    name: String,
-    new_path: String,
-) -> Result<AppView, String> {
-    blocking(app, move |state| {
-        state.update_socket(&path, &name, &new_path)
-    })
-    .await
-}
-
-#[tauri::command(rename_all = "snake_case")]
-pub async fn set_socket_enabled(
-    app: AppHandle,
-    path: PathBuf,
-    enabled: bool,
-) -> Result<AppView, String> {
-    blocking(app, move |state| state.set_socket_enabled(&path, enabled)).await
-}
-
-#[tauri::command(rename_all = "snake_case")]
 pub async fn remove_socket(app: AppHandle, path: PathBuf) -> Result<AppView, String> {
     blocking(app, move |state| state.remove_socket(&path)).await
 }

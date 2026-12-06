@@ -21,8 +21,6 @@ pub fn run() {
             commands::get_settings_warning,
             commands::refresh,
             commands::add_socket,
-            commands::update_socket,
-            commands::set_socket_enabled,
             commands::remove_socket,
             commands::configure_key,
             commands::unconfigure_key,

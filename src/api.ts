@@ -44,8 +44,10 @@ export type SocketStatus =
   | { state: "online"; keys: number }
   | { state: "offline" }
   | { state: "error"; message: string }
-  | { state: "disabled" }
   | { state: "unchecked" };
+
+/** builtin: always checked. custom: added by the user. env: $SSH_AUTH_SOCK. */
+export type SocketKind = "builtin" | "custom" | "env";
 
 /** The app's own options; mirrors `Prefs` in raptor-core's settings. */
 export interface Prefs {
@@ -60,11 +62,7 @@ export interface Prefs {
 export interface SocketView {
   name: string;
   path: string;
-  enabled: boolean;
-  /** false for $SSH_AUTH_SOCK. */
-  persisted: boolean;
-  /** Built-in location: can be disabled, not removed. */
-  builtin: boolean;
+  kind: SocketKind;
   status: SocketStatus;
 }
 
@@ -111,10 +109,6 @@ export const api = {
   refresh: () => invoke<AppView>("refresh"),
 
   addSocket: (name: string, path: string) => invoke<AppView>("add_socket", { name, path }),
-  updateSocket: (path: string, name: string, newPath: string) =>
-    invoke<AppView>("update_socket", { path, name, new_path: newPath }),
-  setSocketEnabled: (path: string, enabled: boolean) =>
-    invoke<AppView>("set_socket_enabled", { path, enabled }),
   removeSocket: (path: string) => invoke<AppView>("remove_socket", { path }),
 
   configureKey: (fingerprint: string, config: KeyConfig) =>

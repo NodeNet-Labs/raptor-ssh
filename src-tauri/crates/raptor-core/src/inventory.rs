@@ -17,21 +17,21 @@ use crate::files::unix_now;
 use crate::settings::{KeyConfig, Settings};
 use raptor_agents::{AgentSocket, SshKey, fetch_keys};
 
-/// Why a socket is being checked.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Origin {
-    /// An enabled entry in the settings.
-    Settings,
-    /// A built-in location not yet in the settings; saved if found online.
-    Default,
-    /// `$SSH_AUTH_SOCK`; shown but never saved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SocketKind {
+    /// A location a password manager uses on this OS; always checked.
+    Builtin,
+    /// Added by the user; can be removed.
+    Custom,
+    /// `$SSH_AUTH_SOCK`; never saved.
     Env,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Target {
     pub socket: AgentSocket,
-    pub origin: Origin,
+    pub kind: SocketKind,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,11 +67,7 @@ pub struct Inventory {
 pub struct SocketView {
     pub name: String,
     pub path: PathBuf,
-    pub enabled: bool,
-    /// False for `$SSH_AUTH_SOCK`, which can't be edited or removed.
-    pub persisted: bool,
-    /// A built-in location: can be disabled but not removed.
-    pub builtin: bool,
+    pub kind: SocketKind,
     pub status: SocketStatus,
 }
 
@@ -85,8 +81,8 @@ pub enum SocketStatus {
     Error {
         message: String,
     },
-    Disabled,
-    /// Added since the last check; the follow-up refresh will fill it in.
+    /// Not checked yet: the launch check is off, or the socket was added
+    /// since the last check.
     Unchecked,
 }
 
@@ -107,44 +103,30 @@ pub struct KeyView {
     pub last_seen: Option<SocketRef>,
 }
 
-/// Sockets to check: enabled saved sockets, then built-in locations not yet
-/// saved, then `$SSH_AUTH_SOCK` if enabled. Each path appears once, and a
-/// disabled saved socket is never checked under another origin.
+/// Sockets to check: the built-in locations, then the custom sockets, then
+/// `$SSH_AUTH_SOCK` if enabled. Each path appears once.
 fn targets(
     settings: &Settings,
-    defaults: Vec<AgentSocket>,
+    builtins: Vec<AgentSocket>,
     env: Option<AgentSocket>,
 ) -> Vec<Target> {
-    let mut out: Vec<Target> = settings
-        .sockets
-        .iter()
-        .filter(|entry| entry.enabled)
-        .map(|entry| Target {
-            socket: entry.socket.clone(),
-            origin: Origin::Settings,
-        })
-        .collect();
+    let env = env.filter(|_| settings.prefs.include_env_socket);
+    let candidates = builtins
+        .into_iter()
+        .map(|socket| (socket, SocketKind::Builtin))
+        .chain(
+            settings
+                .sockets
+                .iter()
+                .map(|socket| (socket.clone(), SocketKind::Custom)),
+        )
+        .chain(env.map(|socket| (socket, SocketKind::Env)));
 
-    let known = |path: &Path, out: &[Target]| {
-        settings.socket(path).is_some() || out.iter().any(|t| t.socket.path == path)
-    };
-
-    for socket in defaults {
-        if !known(&socket.path, &out) {
-            out.push(Target {
-                socket,
-                origin: Origin::Default,
-            });
+    let mut out: Vec<Target> = Vec::new();
+    for (socket, kind) in candidates {
+        if !out.iter().any(|t| t.socket.path == socket.path) {
+            out.push(Target { socket, kind });
         }
-    }
-    if settings.prefs.include_env_socket
-        && let Some(socket) = env
-        && !known(&socket.path, &out)
-    {
-        out.push(Target {
-            socket,
-            origin: Origin::Env,
-        });
     }
     out
 }
@@ -192,21 +174,13 @@ pub fn fetch_all(targets: Vec<Target>) -> Fetched {
     }
 }
 
-/// Fold fetch results into `settings`: built-in sockets that responded are
-/// saved, and configured keys that are online get their stored key copy and
-/// `last_socket` updated. Unconfigured keys are never saved. Returns whether
-/// `settings` changed, so callers only write the file when needed.
+/// Fold fetch results into `settings`: configured keys that are online get
+/// their stored key copy and `last_socket` updated. Unconfigured keys are
+/// never saved. Returns whether `settings` changed, so callers only write
+/// the file when needed.
 pub fn update(settings: &mut Settings, fetched: &Fetched) -> bool {
-    let mut changed = settings.add_missing_sockets(
-        fetched
-            .results
-            .iter()
-            .filter(|(t, o)| t.origin == Origin::Default && *o != FetchOutcome::Offline)
-            .map(|(t, _)| t.socket.clone()),
-    );
-
-    let sockets = socket_views(settings, Some(fetched));
-    let live = live_keys(&sockets, Some(fetched));
+    let mut changed = false;
+    let live = live_keys(fetched);
     for configured in &mut settings.keys {
         let Some((key, refs)) = live
             .iter()
@@ -227,12 +201,22 @@ pub fn update(settings: &mut Settings, fetched: &Fetched) -> bool {
     changed
 }
 
-/// What the agents and the settings say right now. With no `fetched`, the
-/// state before any socket check: saved sockets as unchecked (or disabled),
-/// configured keys with no live sockets, and no `refreshed_at`.
-pub fn view(settings: &Settings, fetched: Option<&Fetched>) -> Inventory {
-    let sockets = socket_views(settings, fetched);
-    let live = live_keys(&sockets, fetched);
+/// What the agents and the settings say right now: every target with its
+/// status (unchecked if `fetched` doesn't cover it), configured keys, and
+/// the live keys. With no `fetched`, nothing is live and there is no
+/// `refreshed_at`.
+pub fn view(settings: &Settings, targets: &[Target], fetched: Option<&Fetched>) -> Inventory {
+    let sockets: Vec<SocketView> = targets
+        .iter()
+        .map(|target| SocketView {
+            name: target.socket.name.clone(),
+            path: target.socket.path.clone(),
+            kind: target.kind,
+            status: outcome_for(fetched, &target.socket.path)
+                .map_or(SocketStatus::Unchecked, status_of),
+        })
+        .collect();
+    let live = fetched.map(live_keys).unwrap_or_default();
     let live_refs = |fingerprint: &str| {
         live.iter()
             .find(|(key, _)| key.fingerprint == fingerprint)
@@ -276,58 +260,20 @@ pub fn view(settings: &Settings, fetched: Option<&Fetched>) -> Inventory {
     }
 }
 
-/// Saved sockets in their saved order, then the env socket if checked.
-fn socket_views(settings: &Settings, fetched: Option<&Fetched>) -> Vec<SocketView> {
-    let mut sockets: Vec<SocketView> = settings
-        .sockets
-        .iter()
-        .map(|entry| SocketView {
-            name: entry.socket.name.clone(),
-            path: entry.socket.path.clone(),
-            enabled: entry.enabled,
-            persisted: true,
-            builtin: AgentSocket::is_builtin(&entry.socket.path),
-            status: if !entry.enabled {
-                SocketStatus::Disabled
-            } else {
-                outcome_for(fetched, &entry.socket.path).map_or(SocketStatus::Unchecked, status_of)
-            },
-        })
-        .collect();
-    sockets.extend(
-        fetched
-            .iter()
-            .flat_map(|f| &f.results)
-            .filter(|(t, _)| t.origin == Origin::Env)
-            .map(|(t, o)| SocketView {
-                name: t.socket.name.clone(),
-                path: t.socket.path.clone(),
-                enabled: true,
-                persisted: false,
-                builtin: false,
-                status: status_of(o),
-            }),
-    );
-    sockets
-}
-
-/// Live keys, de-duplicated by fingerprint, in socket display order. Saved
-/// sockets come first, so a key's first socket is a saved one whenever
-/// possible.
-fn live_keys(sockets: &[SocketView], fetched: Option<&Fetched>) -> Vec<(SshKey, Vec<SocketRef>)> {
+/// Live keys, de-duplicated by fingerprint, in target order. Built-in and
+/// custom sockets come before `$SSH_AUTH_SOCK`, so a key's first socket is
+/// one that can go into the ssh config whenever possible.
+fn live_keys(fetched: &Fetched) -> Vec<(SshKey, Vec<SocketRef>)> {
     let mut live: Vec<(SshKey, Vec<SocketRef>)> = Vec::new();
     let mut index: HashMap<String, usize> = HashMap::new();
-    for view in sockets
-        .iter()
-        .filter(|v| matches!(v.status, SocketStatus::Online { .. }))
-    {
-        let Some(FetchOutcome::Online(keys)) = outcome_for(fetched, &view.path) else {
+    for (target, outcome) in &fetched.results {
+        let FetchOutcome::Online(keys) = outcome else {
             continue;
         };
         for key in keys {
             let here = SocketRef {
-                name: view.name.clone(),
-                path: view.path.clone(),
+                name: target.socket.name.clone(),
+                path: target.socket.path.clone(),
             };
             match index.get(&key.fingerprint) {
                 Some(&i) => {
@@ -374,10 +320,10 @@ mod tests {
 
     fn result(
         socket: AgentSocket,
-        origin: Origin,
+        kind: SocketKind,
         outcome: FetchOutcome,
     ) -> (Target, FetchOutcome) {
-        (Target { socket, origin }, outcome)
+        (Target { socket, kind }, outcome)
     }
 
     fn fetched(results: Vec<(Target, FetchOutcome)>) -> Fetched {
@@ -395,35 +341,35 @@ mod tests {
         s
     }
 
-    fn paths(targets: &[Target]) -> Vec<(&str, Origin)> {
+    fn paths(targets: &[Target]) -> Vec<(&str, SocketKind)> {
         targets
             .iter()
-            .map(|t| (t.socket.path.to_str().unwrap(), t.origin))
+            .map(|t| (t.socket.path.to_str().unwrap(), t.kind))
             .collect()
+    }
+
+    /// The view after a check of exactly the sockets in `fetched`.
+    fn view_of(settings: &Settings, fetched: &Fetched) -> Inventory {
+        let targets: Vec<Target> = fetched.results.iter().map(|(t, _)| t.clone()).collect();
+        view(settings, &targets, Some(fetched))
     }
 
     // ---- targets ----
 
     #[test]
-    fn targets_order_and_dedupe() {
-        let mut s = settings_with(&[sock("A", "/a.sock"), sock("Off", "/off.sock")]);
-        s.set_socket_enabled(Path::new("/off.sock"), false).unwrap();
-
+    fn targets_are_builtins_then_custom_then_env() {
+        let s = settings_with(&[sock("A", "/a.sock")]);
         let t = targets(
             &s,
-            vec![
-                sock("A again", "/a.sock"),
-                sock("Off again", "/off.sock"),
-                sock("D", "/d.sock"),
-            ],
+            vec![sock("B", "/b.sock")],
             Some(sock("SSH_AUTH_SOCK", "/env.sock")),
         );
         assert_eq!(
             paths(&t),
             vec![
-                ("/a.sock", Origin::Settings),
-                ("/d.sock", Origin::Default),
-                ("/env.sock", Origin::Env)
+                ("/b.sock", SocketKind::Builtin),
+                ("/a.sock", SocketKind::Custom),
+                ("/env.sock", SocketKind::Env)
             ]
         );
     }
@@ -431,12 +377,13 @@ mod tests {
     #[test]
     fn env_socket_respects_setting_and_dedupes() {
         let mut s = Settings::default();
-        let env = || Some(sock("SSH_AUTH_SOCK", "/d.sock"));
+        let env = || Some(sock("SSH_AUTH_SOCK", "/b.sock"));
 
-        // Env pointing at a built-in path is checked as the built-in (so it can be saved).
+        // Env pointing at a built-in path is checked as the built-in, so it
+        // can go into the ssh config.
         assert_eq!(
-            paths(&targets(&s, vec![sock("D", "/d.sock")], env())),
-            vec![("/d.sock", Origin::Default)]
+            paths(&targets(&s, vec![sock("B", "/b.sock")], env())),
+            vec![("/b.sock", SocketKind::Builtin)]
         );
 
         s.prefs.include_env_socket = false;
@@ -450,7 +397,7 @@ mod tests {
         let t: Vec<Target> = (0..5)
             .map(|i| Target {
                 socket: sock(&format!("S{i}"), &format!("/nonexistent/raptor-{i}.sock")),
-                origin: Origin::Settings,
+                kind: SocketKind::Custom,
             })
             .collect();
         let f = fetch_all(t.clone());
@@ -464,72 +411,52 @@ mod tests {
     // ---- merge ----
 
     #[test]
-    fn seeds_defaults_that_answer_but_not_offline_ones() {
-        let mut s = Settings::default();
+    fn socket_statuses() {
         let f = fetched(vec![
             result(
                 sock("Online", "/on.sock"),
-                Origin::Default,
+                SocketKind::Builtin,
                 FetchOutcome::Online(vec![]),
             ),
             result(
                 sock("Broken", "/err.sock"),
-                Origin::Default,
+                SocketKind::Builtin,
                 FetchOutcome::Error("x".into()),
             ),
             result(
-                sock("Gone", "/gone.sock"),
-                Origin::Default,
+                sock("SSH_AUTH_SOCK", "/env.sock"),
+                SocketKind::Env,
                 FetchOutcome::Offline,
             ),
         ]);
-        let changed = update(&mut s, &f);
-        let snap = view(&s, Some(&f));
+        let mut targets: Vec<Target> = f.results.iter().map(|(t, _)| t.clone()).collect();
+        // Added since the check.
+        targets.push(Target {
+            socket: sock("New", "/new.sock"),
+            kind: SocketKind::Custom,
+        });
+        let snap = view(&Settings::default(), &targets, Some(&f));
 
-        assert!(changed);
-        let saved: Vec<_> = s.sockets.iter().map(|e| e.socket.name.as_str()).collect();
-        assert_eq!(saved, vec!["Online", "Broken"]);
-        assert_eq!(snap.sockets.len(), 2);
-        assert_eq!(snap.sockets[0].status, SocketStatus::Online { keys: 0 });
-        assert_eq!(
-            snap.sockets[1].status,
-            SocketStatus::Error {
-                message: "x".into()
-            }
-        );
-        assert_eq!(snap.refreshed_at, Some(1_700_000_000));
-
-        // A second identical merge changes nothing.
-        assert!(!update(&mut s, &f));
-    }
-
-    #[test]
-    fn socket_statuses() {
-        let mut s = settings_with(&[sock("Off", "/off.sock"), sock("New", "/new.sock")]);
-        s.set_socket_enabled(Path::new("/off.sock"), false).unwrap();
-        let f = fetched(vec![result(
-            sock("SSH_AUTH_SOCK", "/env.sock"),
-            Origin::Env,
-            FetchOutcome::Offline,
-        )]);
-        let changed = update(&mut s, &f);
-        let snap = view(&s, Some(&f));
-
-        assert!(!changed);
         let statuses: Vec<_> = snap
             .sockets
             .iter()
-            .map(|v| (v.name.as_str(), v.persisted, &v.status))
+            .map(|v| (v.name.as_str(), &v.status))
             .collect();
         assert_eq!(
             statuses,
             vec![
-                ("Off", true, &SocketStatus::Disabled),
-                ("New", true, &SocketStatus::Unchecked),
-                ("SSH_AUTH_SOCK", false, &SocketStatus::Offline),
+                ("Online", &SocketStatus::Online { keys: 0 }),
+                (
+                    "Broken",
+                    &SocketStatus::Error {
+                        message: "x".into()
+                    }
+                ),
+                ("SSH_AUTH_SOCK", &SocketStatus::Offline),
+                ("New", &SocketStatus::Unchecked),
             ]
         );
-        assert_eq!(s.sockets.len(), 2, "env socket is never saved");
+        assert_eq!(snap.refreshed_at, Some(1_700_000_000));
     }
 
     #[test]
@@ -537,11 +464,11 @@ mod tests {
         let mut s = settings_with(&[sock("A", "/a.sock")]);
         let f = fetched(vec![result(
             sock("A", "/a.sock"),
-            Origin::Settings,
+            SocketKind::Custom,
             FetchOutcome::Online(vec![key("x", Some("laptop"))]),
         )]);
         let changed = update(&mut s, &f);
-        let snap = view(&s, Some(&f));
+        let snap = view_of(&s, &f);
 
         assert!(!changed);
         assert!(s.keys.is_empty());
@@ -560,11 +487,11 @@ mod tests {
         // Once the agent goes away the key disappears.
         let offline = fetched(vec![result(
             sock("A", "/a.sock"),
-            Origin::Settings,
+            SocketKind::Custom,
             FetchOutcome::Offline,
         )]);
         update(&mut s, &offline);
-        assert!(super::view(&s, Some(&offline)).keys.is_empty());
+        assert!(view_of(&s, &offline).keys.is_empty());
     }
 
     #[test]
@@ -579,11 +506,11 @@ mod tests {
 
         let f = fetched(vec![result(
             sock("A", "/a.sock"),
-            Origin::Settings,
+            SocketKind::Custom,
             FetchOutcome::Offline,
         )]);
         let changed = update(&mut s, &f);
-        let snap = view(&s, Some(&f));
+        let snap = view_of(&s, &f);
 
         assert!(!changed);
         let view = &snap.keys[0];
@@ -609,7 +536,7 @@ mod tests {
         .unwrap();
         let f = fetched(vec![]);
         update(&mut s, &f);
-        let snap = view(&s, Some(&f));
+        let snap = view_of(&s, &f);
         assert_eq!(
             snap.keys[0].last_seen.as_ref().unwrap().name,
             "/removed.sock"
@@ -630,17 +557,17 @@ mod tests {
         let f = fetched(vec![
             result(
                 sock("A", "/a.sock"),
-                Origin::Settings,
+                SocketKind::Custom,
                 FetchOutcome::Offline,
             ),
             result(
                 sock("B", "/b.sock"),
-                Origin::Settings,
+                SocketKind::Custom,
                 FetchOutcome::Online(vec![key("x", Some("new"))]),
             ),
         ]);
         let changed = update(&mut s, &f);
-        let snap = view(&s, Some(&f));
+        let snap = view_of(&s, &f);
 
         assert!(changed);
         assert_eq!(s.keys[0].key.comment.as_deref(), Some("new"));
@@ -657,17 +584,17 @@ mod tests {
         let f = fetched(vec![
             result(
                 sock("A", "/a.sock"),
-                Origin::Settings,
+                SocketKind::Custom,
                 FetchOutcome::Online(vec![key("x", None)]),
             ),
             result(
                 sock("SSH_AUTH_SOCK", "/env.sock"),
-                Origin::Env,
+                SocketKind::Env,
                 FetchOutcome::Online(vec![key("x", None), key("y", None)]),
             ),
         ]);
         update(&mut s, &f);
-        let snap = view(&s, Some(&f));
+        let snap = view_of(&s, &f);
 
         assert_eq!(snap.keys.len(), 2);
         let names: Vec<_> = snap.keys[0]
@@ -690,11 +617,11 @@ mod tests {
             .unwrap();
         let f = fetched(vec![result(
             sock("A", "/a.sock"),
-            Origin::Settings,
+            SocketKind::Custom,
             FetchOutcome::Online(vec![key("u2", None), key("1", None), key("u1", None)]),
         )]);
         update(&mut s, &f);
-        let snap = view(&s, Some(&f));
+        let snap = view_of(&s, &f);
 
         let order: Vec<_> = snap
             .keys
@@ -712,34 +639,36 @@ mod tests {
         let mut s = settings_with(&[sock("A", "/a.sock")]);
         let f = fetched(vec![result(
             sock("A", "/a.sock"),
-            Origin::Settings,
+            SocketKind::Custom,
             FetchOutcome::Online(vec![]),
         )]);
         update(&mut s, &f);
-        let json = serde_json::to_value(view(&s, Some(&f))).unwrap();
+        let json = serde_json::to_value(view_of(&s, &f)).unwrap();
         assert_eq!(
             json["sockets"][0]["status"],
             serde_json::json!({ "state": "online", "keys": 0 })
         );
-        assert_eq!(json["sockets"][0]["builtin"], false);
+        assert_eq!(json["sockets"][0]["kind"], "custom");
         assert_eq!(json["refreshed_at"], 1_700_000_000);
     }
 
     #[test]
     fn unchecked_view_shows_saved_state_only() {
-        let mut s = settings_with(&[sock("A", "/a.sock"), sock("B", "/b.sock")]);
-        s.set_socket_enabled(Path::new("/b.sock"), false).unwrap();
+        let mut s = settings_with(&[sock("A", "/a.sock")]);
         s.configure_key(
             key("x", None),
             Some("/a.sock".into()),
             config("Work", "work"),
         )
         .unwrap();
+        let targets = [Target {
+            socket: sock("A", "/a.sock"),
+            kind: SocketKind::Custom,
+        }];
 
-        let snap = view(&s, None);
+        let snap = view(&s, &targets, None);
         assert_eq!(snap.refreshed_at, None);
         assert_eq!(snap.sockets[0].status, SocketStatus::Unchecked);
-        assert_eq!(snap.sockets[1].status, SocketStatus::Disabled);
         assert_eq!(snap.keys.len(), 1);
         assert!(snap.keys[0].sockets.is_empty());
         assert_eq!(

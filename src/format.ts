@@ -53,8 +53,6 @@ export function socketStatus(status: SocketStatus): { dot: string; label: string
       return { dot: "dot--error", label: `Error: ${status.message}` };
     case "unchecked":
       return { dot: "dot--offline", label: "Not checked yet" };
-    case "disabled":
-      return { dot: "dot--offline", label: "Disabled" };
     case "offline":
       return { dot: "dot--offline", label: "Offline" };
   }

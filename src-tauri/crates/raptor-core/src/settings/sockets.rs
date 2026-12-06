@@ -1,14 +1,20 @@
-//! Rules for the agent sockets in the settings: adding, renaming, moving,
-//! enabling and removing them.
+//! Rules for the custom agent sockets in the settings. Built-in locations
+//! are never stored: they are checked on every refresh.
 
 use std::path::Path;
 
-use crate::settings::{Error, Settings, SocketEntry};
+use crate::settings::{Error, Settings};
 use raptor_agents::AgentSocket;
 
 impl Settings {
-    pub fn socket(&self, path: &Path) -> Option<&SocketEntry> {
-        self.sockets.iter().find(|s| s.socket.path == path)
+    fn socket(&self, path: &Path) -> Option<&AgentSocket> {
+        self.sockets.iter().find(|s| s.path == path)
+    }
+
+    /// Whether `path` is a socket the app checks on every refresh: a
+    /// built-in location or a custom socket. `$SSH_AUTH_SOCK` is not.
+    pub fn is_known_socket(&self, path: &Path) -> bool {
+        AgentSocket::is_builtin(path) || self.socket(path).is_some()
     }
 
     pub fn add_socket(&mut self, socket: AgentSocket) -> Result<(), Error> {
@@ -19,85 +25,19 @@ impl Settings {
         if self.socket(&socket.path).is_some() {
             return Err(Error::SocketExists(socket.path));
         }
-        self.sockets.push(SocketEntry {
-            socket,
-            enabled: true,
-        });
+        self.sockets.push(socket);
         Ok(())
     }
 
-    /// Add any of `sockets` whose path is not already listed (enabled or not).
-    /// Returns whether anything was added.
-    pub fn add_missing_sockets(&mut self, sockets: impl IntoIterator<Item = AgentSocket>) -> bool {
-        let mut changed = false;
-        for socket in sockets {
-            if self.socket(&socket.path).is_none() {
-                self.sockets.push(SocketEntry {
-                    socket,
-                    enabled: true,
-                });
-                changed = true;
-            }
-        }
-        changed
-    }
-
-    /// Rename and/or move the socket at `path`. Keys last seen on it follow
-    /// the new path. Built-in sockets can only be renamed: a moved one would
-    /// be added again the next time it is found online.
-    pub fn update_socket(&mut self, path: &Path, socket: AgentSocket) -> Result<(), Error> {
-        validate_socket(&socket)?;
-        if socket.path != path {
-            if AgentSocket::is_builtin(path) {
-                return Err(Error::BuiltinNotMovable);
-            }
-            if AgentSocket::is_builtin(&socket.path) {
-                return Err(Error::BuiltinLocation(socket.path));
-            }
-            if self.socket(&socket.path).is_some() {
-                return Err(Error::SocketExists(socket.path));
-            }
-        }
-        let entry = self.socket_mut(path)?;
-        let new_path = socket.path.clone();
-        entry.socket = socket;
-
-        if new_path != path {
-            for key in &mut self.keys {
-                if key.last_socket.as_deref() == Some(path) {
-                    key.last_socket = Some(new_path.clone());
-                }
-            }
-        }
-        Ok(())
-    }
-
-    pub fn set_socket_enabled(&mut self, path: &Path, enabled: bool) -> Result<(), Error> {
-        self.socket_mut(path)?.enabled = enabled;
-        Ok(())
-    }
-
-    /// Remove a custom socket. Built-in sockets can only be disabled, since a
-    /// removed one would be added again the next time it is found online.
     /// Configured keys are kept; they show as offline unless seen elsewhere.
     pub fn remove_socket(&mut self, path: &Path) -> Result<(), Error> {
-        if AgentSocket::is_builtin(path) {
-            return Err(Error::BuiltinNotRemovable);
-        }
         let index = self
             .sockets
             .iter()
-            .position(|s| s.socket.path == path)
+            .position(|s| s.path == path)
             .ok_or_else(|| Error::SocketNotFound(path.to_path_buf()))?;
         self.sockets.remove(index);
         Ok(())
-    }
-
-    fn socket_mut(&mut self, path: &Path) -> Result<&mut SocketEntry, Error> {
-        self.sockets
-            .iter_mut()
-            .find(|s| s.socket.path == path)
-            .ok_or_else(|| Error::SocketNotFound(path.to_path_buf()))
     }
 }
 
@@ -147,89 +87,23 @@ mod tests {
     }
 
     #[test]
-    fn add_missing_sockets_only_adds_new_paths() {
-        let mut s = sample();
-        s.set_socket_enabled(Path::new("/tmp/custom.sock"), false)
-            .unwrap();
-
-        let changed = s.add_missing_sockets([
-            AgentSocket::new("Custom again", "/tmp/custom.sock"),
-            AgentSocket::new("New", "/tmp/new.sock"),
-        ]);
-        assert!(changed);
-        assert_eq!(s.sockets.len(), 2);
-        // The disabled entry stays disabled and keeps its name.
-        assert_eq!(s.sockets[0].socket.name, "Custom");
-        assert!(!s.sockets[0].enabled);
-
-        assert!(!s.add_missing_sockets([AgentSocket::new("New", "/tmp/new.sock")]));
-    }
-
-    #[test]
-    fn moving_a_socket_updates_keys_last_seen_there() {
-        let mut s = sample();
-        s.add_socket(AgentSocket::new("Other", "/tmp/other.sock"))
-            .unwrap();
-
-        let e = s
-            .update_socket(
-                Path::new("/tmp/custom.sock"),
-                AgentSocket::new("X", "/tmp/other.sock"),
-            )
-            .unwrap_err();
-        assert!(matches!(e, Error::SocketExists(_)), "{e:?}");
-
-        s.update_socket(
-            Path::new("/tmp/custom.sock"),
-            AgentSocket::new("Renamed", "/tmp/moved.sock"),
-        )
-        .unwrap();
-        assert_eq!(s.sockets[0].socket.name, "Renamed");
-        assert_eq!(
-            s.keys[0].last_socket.as_deref(),
-            Some(Path::new("/tmp/moved.sock"))
-        );
-    }
-
-    #[test]
-    fn custom_sockets_can_be_removed_but_defaults_cannot() {
+    fn removing_a_socket_keeps_its_keys() {
         let mut s = sample();
         s.remove_socket(Path::new("/tmp/custom.sock")).unwrap();
         assert!(s.sockets.is_empty());
         assert_eq!(s.keys.len(), 1, "configured keys survive socket removal");
-        assert!(s.remove_socket(Path::new("/tmp/custom.sock")).is_err());
-
-        if let Some(default) = AgentSocket::defaults().into_iter().next() {
-            let path = default.path.clone();
-            s.add_missing_sockets([default]);
-            let e = s.remove_socket(&path).unwrap_err();
-            assert!(matches!(e, Error::BuiltinNotRemovable), "{e:?}");
-            s.set_socket_enabled(&path, false).unwrap();
-        }
     }
 
     #[test]
-    fn builtin_sockets_cannot_be_moved_or_shadowed() {
+    fn builtin_paths_cannot_be_added_as_custom() {
         let builtin = AgentSocket::defaults()
             .into_iter()
             .next()
             .expect("home dir");
         let mut s = sample();
-
-        let mine = AgentSocket::new("Mine", &builtin.path);
-        let e = s.add_socket(mine.clone()).unwrap_err();
-        assert!(matches!(e, Error::BuiltinLocation(_)), "{e:?}");
         let e = s
-            .update_socket(Path::new("/tmp/custom.sock"), mine)
+            .add_socket(AgentSocket::new("Mine", &builtin.path))
             .unwrap_err();
         assert!(matches!(e, Error::BuiltinLocation(_)), "{e:?}");
-
-        s.add_missing_sockets([builtin.clone()]);
-        let renamed = AgentSocket::new("Renamed", &builtin.path);
-        s.update_socket(&builtin.path, renamed).unwrap();
-        let moved = AgentSocket::new("Renamed", "/tmp/moved.sock");
-        let e = s.update_socket(&builtin.path, moved).unwrap_err();
-        assert!(matches!(e, Error::BuiltinNotMovable), "{e:?}");
-        assert!(s.socket(&builtin.path).is_some());
     }
 }

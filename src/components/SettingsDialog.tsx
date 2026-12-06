@@ -15,7 +15,6 @@ interface Props {
 export function SettingsDialog({ appView, apply, onOpenInclude, onClose }: Props) {
   const { output, prefs } = appView;
   const { busy, error, run } = useAction(apply);
-  const [editing, setEditing] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
   const [newPath, setNewPath] = useState("");
 
@@ -39,35 +38,20 @@ export function SettingsDialog({ appView, apply, onOpenInclude, onClose }: Props
         <div>
           <span className="field__label">Agents</span>
           <p className="field__hint">
-            Agent sockets checked for SSH keys. Built-in locations are added automatically the first time they're
-            found running.
+            Agent sockets checked for SSH keys. The built-in locations of common password managers are always
+            checked.
           </p>
         </div>
 
         <ul className="socket-list">
-          {appView.sockets.length === 0 && <li className="socket-row muted">No agents found yet.</li>}
-          {appView.sockets.map((socket) =>
-            editing === socket.path ? (
-              <SocketEditRow
-                key={socket.path}
-                socket={socket}
-                busy={busy}
-                onCancel={() => setEditing(null)}
-                onSave={async (name, path) => {
-                  if (await run(() => api.updateSocket(socket.path, name, path))) setEditing(null);
-                }}
-              />
-            ) : (
-              <SocketRow
-                key={socket.path}
-                socket={socket}
-                busy={busy}
-                onEdit={() => setEditing(socket.path)}
-                onRemove={() => run(() => api.removeSocket(socket.path))}
-                onToggle={(enabled) => run(() => api.setSocketEnabled(socket.path, enabled))}
-              />
-            ),
-          )}
+          {appView.sockets.map((socket) => (
+            <SocketRow
+              key={socket.path}
+              socket={socket}
+              busy={busy}
+              onRemove={() => run(() => api.removeSocket(socket.path))}
+            />
+          ))}
         </ul>
 
         <label className="check">
@@ -195,110 +179,30 @@ export function SettingsDialog({ appView, apply, onOpenInclude, onClose }: Props
   );
 }
 
-function SocketRow({
-  socket,
-  busy,
-  onEdit,
-  onRemove,
-  onToggle,
-}: {
-  socket: SocketView;
-  busy: boolean;
-  onEdit: () => void;
-  onRemove: () => void;
-  onToggle: (enabled: boolean) => void;
-}) {
+function SocketRow({ socket, busy, onRemove }: { socket: SocketView; busy: boolean; onRemove: () => void }) {
   const { dot, label } = socketStatus(socket.status);
 
   return (
-    <li className={`socket-row${socket.enabled ? "" : " socket-row--disabled"}`}>
+    <li className="socket-row">
       <span className={`dot ${dot}`} aria-hidden="true" />
       <div className="socket-row__main">
         <div className="socket-row__name">
           {socket.name}
-          {socket.builtin && <span className="badge">Built-in</span>}
-          {!socket.persisted && <span className="badge">Environment</span>}
+          {socket.kind === "builtin" && <span className="badge">Built-in</span>}
+          {socket.kind === "env" && <span className="badge">Environment</span>}
         </div>
         <div className="socket-row__path mono" title={socket.path}>
           {socket.path}
         </div>
         <div className={`socket-row__status${socket.status.state === "error" ? " text-error" : ""}`}>{label}</div>
       </div>
-      {socket.persisted && (
+      {socket.kind === "custom" && (
         <div className="socket-row__actions">
-          <button type="button" className="btn btn--small" onClick={onEdit} disabled={busy}>
-            Edit
+          <button type="button" className="btn btn--small btn--danger" onClick={onRemove} disabled={busy}>
+            Remove
           </button>
-          {!socket.builtin && (
-            <button type="button" className="btn btn--small btn--danger" onClick={onRemove} disabled={busy}>
-              Remove
-            </button>
-          )}
-          <input
-            type="checkbox"
-            role="switch"
-            className="switch"
-            aria-label={`Check ${socket.name}`}
-            title={socket.enabled ? "Enabled" : "Disabled"}
-            checked={socket.enabled}
-            disabled={busy}
-            onChange={(e) => onToggle(e.target.checked)}
-          />
         </div>
       )}
-    </li>
-  );
-}
-
-function SocketEditRow({
-  socket,
-  busy,
-  onSave,
-  onCancel,
-}: {
-  socket: SocketView;
-  busy: boolean;
-  onSave: (name: string, path: string) => void;
-  onCancel: () => void;
-}) {
-  const [name, setName] = useState(socket.name);
-  const [path, setPath] = useState(socket.path);
-
-  return (
-    <li className="socket-row socket-row--editing">
-      <form
-        className="socket-edit"
-        onSubmit={(e) => {
-          e.preventDefault();
-          onSave(name, path);
-        }}
-      >
-        <input
-          className="input"
-          aria-label="Agent name"
-          value={name}
-          autoFocus
-          disabled={busy}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <input
-          {...technicalInput}
-          className="input input--mono"
-          aria-label="Socket path"
-          title={socket.builtin ? "Built-in locations can be renamed but not moved." : undefined}
-          value={path}
-          disabled={busy || socket.builtin}
-          onChange={(e) => setPath(e.target.value)}
-        />
-        <div className="socket-edit__actions">
-          <button type="button" className="btn btn--small" onClick={onCancel} disabled={busy}>
-            Cancel
-          </button>
-          <button type="submit" className="btn btn--small btn--primary" disabled={busy || !name.trim() || !path.trim()}>
-            Save
-          </button>
-        </div>
-      </form>
     </li>
   );
 }

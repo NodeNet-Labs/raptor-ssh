@@ -145,24 +145,6 @@ impl App {
         Ok(self.refresh())
     }
 
-    /// Rename and/or move the socket currently at `path`. `new_path` may
-    /// start with `~/`.
-    pub fn update_socket(
-        &self,
-        path: &Path,
-        name: &str,
-        new_path: &str,
-    ) -> Result<AppView, String> {
-        let socket = AgentSocket::new(name.trim(), expand_tilde(new_path));
-        self.update_settings(|s| s.update_socket(path, socket))?;
-        Ok(self.refresh())
-    }
-
-    pub fn set_socket_enabled(&self, path: &Path, enabled: bool) -> Result<AppView, String> {
-        self.update_settings(|s| s.set_socket_enabled(path, enabled))?;
-        Ok(self.refresh())
-    }
-
     pub fn remove_socket(&self, path: &Path) -> Result<AppView, String> {
         self.update_settings(|s| s.remove_socket(path))?;
         Ok(self.refresh())
@@ -219,9 +201,10 @@ impl App {
 
     /// Caller must hold `refresh_lock`.
     fn apply_unchecked(&self) -> AppView {
-        let view = self
-            .settings
-            .read(|settings| self.view_of(settings, inventory::view(settings, None)));
+        let view = self.settings.read(|settings| {
+            let targets = inventory::current_targets(settings);
+            self.view_of(settings, inventory::view(settings, &targets, None))
+        });
         *lock(&self.live) = Live {
             fetched: None,
             view: Some(view.clone()),
@@ -255,7 +238,8 @@ impl App {
                 // A key's comment or socket may have changed: regenerate.
                 self.generate(&synced.settings);
             }
-            let inventory = inventory::view(&synced.settings, Some(&fetched));
+            let targets = inventory::current_targets(&synced.settings);
+            let inventory = inventory::view(&synced.settings, &targets, Some(&fetched));
             self.view_of(&synced.settings, inventory)
         };
         *lock(&self.live) = Live {

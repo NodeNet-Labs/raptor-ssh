@@ -891,10 +891,6 @@ fieldset.plain {
   border-top: 1px solid var(--border);
 }
 
-.socket-row--disabled .socket-row__main {
-  opacity: 0.6;
-}
-
 .socket-row__main {
   flex: 1;
   min-width: 0;
@@ -933,19 +929,6 @@ fieldset.plain {
 
 .socket-row__actions .switch {
   margin-left: 4px;
-}
-
-.socket-edit {
-  flex: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
-  gap: 8px;
-  align-items: center;
-}
-
-.socket-edit__actions {
-  display: flex;
-  gap: 6px;
 }
 
 .add-socket {

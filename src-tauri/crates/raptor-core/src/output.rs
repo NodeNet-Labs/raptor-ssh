@@ -128,9 +128,10 @@ pub fn render(settings: &Settings, layout: &Layout) -> Rendered {
             quote(&layout.display(&layout.pub_path(&stem)))
         ));
         config.push_str("  IdentitiesOnly yes\n");
-        // Only saved sockets: $SSH_AUTH_SOCK's path changes every login.
+        // Not $SSH_AUTH_SOCK, whose path changes every login, nor a socket
+        // that has been removed.
         if let Some(socket) = &entry.last_socket
-            && settings.socket(socket).is_some()
+            && settings.is_known_socket(socket)
         {
             config.push_str(&format!(
                 "  IdentityAgent {}\n",
@@ -531,6 +532,22 @@ Host github-work
 
         let rendered = render(&s, &layout());
         assert_eq!(rendered.keys["x"], "ssh-ed25519 AAAAx evilHost *\n");
+    }
+
+    #[test]
+    fn builtin_sockets_are_written_as_identity_agent() {
+        let builtin = AgentSocket::defaults()
+            .into_iter()
+            .next()
+            .expect("home dir");
+        let mut s = Settings::default();
+        s.configure_key(key("x", None), Some(builtin.path.clone()), config("X", "x"))
+            .unwrap();
+
+        let l = layout();
+        let rendered = render(&s, &l);
+        let expected = format!("  IdentityAgent {}\n", quote(&l.display(&builtin.path)));
+        assert!(rendered.config.contains(&expected), "{}", rendered.config);
     }
 
     #[test]

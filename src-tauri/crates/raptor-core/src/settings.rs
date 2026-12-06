@@ -1,4 +1,4 @@
-//! Persistent app settings: the agent sockets to check and the configured keys.
+//! Persistent app settings: the custom agent sockets and the configured keys.
 //!
 //! Stored as JSON at `<config dir>/raptor-ssh/settings.json`. Keys that have
 //! not been configured are never stored here; they only exist while an online
@@ -7,7 +7,7 @@
 //! This file holds the stored types. The rest is split by concern:
 //! - `file`: reading and writing `settings.json`.
 //! - [`SettingsStore`]: the one in-memory copy, kept in step with the file.
-//! - `sockets`: rules for editing the agent sockets.
+//! - `sockets`: rules for editing the custom agent sockets.
 //! - `keys`: rules for editing the configured keys.
 
 mod file;
@@ -30,7 +30,8 @@ pub struct Settings {
     /// Stored as top-level fields of the file.
     #[serde(flatten)]
     pub prefs: Prefs,
-    pub sockets: Vec<SocketEntry>,
+    /// Custom sockets only: the built-in locations are always checked.
+    pub sockets: Vec<AgentSocket>,
     pub keys: Vec<ConfiguredKey>,
 }
 
@@ -48,14 +49,6 @@ pub struct Prefs {
     /// Check the agents whenever the window gains focus. Off by default:
     /// a locked password manager asks to be unlocked on every check.
     pub refresh_on_focus: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SocketEntry {
-    #[serde(flatten)]
-    pub socket: AgentSocket,
-    #[serde(default = "default_true")]
-    pub enabled: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -107,11 +100,7 @@ pub enum Error {
     SocketExists(PathBuf),
     #[error("no socket at {}", .0.display())]
     SocketNotFound(PathBuf),
-    #[error("built-in sockets can be disabled but not removed")]
-    BuiltinNotRemovable,
-    #[error("built-in sockets can be renamed but not moved")]
-    BuiltinNotMovable,
-    #[error("{} is a built-in location; it's added automatically once its app is running", .0.display())]
+    #[error("{} is a built-in location; it's always checked", .0.display())]
     BuiltinLocation(PathBuf),
     #[error("the name \"{name}\" is already used by \"{used_by}\"")]
     NameTaken { name: String, used_by: String },
@@ -119,10 +108,6 @@ pub enum Error {
     HostTaken { host: String, used_by: String },
     #[error("no configured key {0}")]
     KeyNotFound(String),
-}
-
-fn default_true() -> bool {
-    true
 }
 
 /// Shared fixtures for the settings tests.

@@ -28,7 +28,10 @@ export default function App() {
   const keys = appView?.keys ?? [];
   const configured = keys.filter((k) => k.config);
   const unconfigured = keys.filter((k) => !k.config);
-  const activeSockets = (appView?.sockets ?? []).filter((s) => s.status.state !== "disabled");
+  // A built-in location whose agent didn't answer is usually an app that isn't installed.
+  const activeSockets = (appView?.sockets ?? []).filter(
+    (s) => s.kind !== "builtin" || s.status.state === "online" || s.status.state === "error",
+  );
   const anyOnline = activeSockets.some((s) => s.status.state === "online");
   // Keep the open dialog in sync with refreshes; fall back to the copy taken
   // when it opened if the key has dropped out (agent went offline).

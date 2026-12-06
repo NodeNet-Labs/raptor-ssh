@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use super::Settings;
 use crate::files::{unix_now, with_suffix, write_atomic};
+use raptor_agents::AgentSocket;
 
 impl Settings {
     /// `<config dir>/raptor-ssh/settings.json`; `None` if there is no config dir.
@@ -23,8 +24,14 @@ impl Settings {
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok((Self::default(), None)),
             Err(e) => return Err(e),
         };
-        match serde_json::from_slice(&bytes) {
-            Ok(settings) => Ok((settings, None)),
+        match serde_json::from_slice::<Self>(&bytes) {
+            Ok(mut settings) => {
+                // Older versions saved the built-in locations they had found.
+                settings
+                    .sockets
+                    .retain(|s| !AgentSocket::is_builtin(&s.path));
+                Ok((settings, None))
+            }
             Err(e) => {
                 let backup = with_suffix(path, &format!(".bak-{}", unix_now()));
                 fs::rename(path, &backup)?;
@@ -83,7 +90,6 @@ mod tests {
         assert_eq!(json["refresh_on_launch"], true);
         let socket = &json["sockets"][0];
         assert_eq!(socket["name"], "Custom");
-        assert_eq!(socket["enabled"], true);
 
         let key = &json["keys"][0];
         assert_eq!(key["name"], "Work GitHub");
@@ -115,7 +121,28 @@ mod tests {
         assert!(settings.prefs.include_env_socket);
         assert!(settings.prefs.refresh_on_launch);
         assert!(!settings.prefs.refresh_on_focus);
-        assert!(settings.sockets[0].enabled);
+        assert_eq!(settings.sockets[0].name, "X");
+    }
+
+    #[test]
+    fn saved_builtin_locations_are_dropped() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let builtin = AgentSocket::defaults()
+            .into_iter()
+            .next()
+            .expect("home dir");
+        let contents = serde_json::json!({ "sockets": [
+            { "name": "Renamed built-in", "path": builtin.path, "enabled": false },
+            { "name": "Custom", "path": "/tmp/custom.sock", "enabled": true },
+        ] });
+        fs::write(&path, contents.to_string()).unwrap();
+
+        let (settings, _) = Settings::load(&path).unwrap();
+        assert_eq!(
+            settings.sockets,
+            [AgentSocket::new("Custom", "/tmp/custom.sock")]
+        );
     }
 
     #[test]
