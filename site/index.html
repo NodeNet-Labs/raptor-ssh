@@ -659,7 +659,10 @@ function fallback(note) {
       document.getElementById(`assets-${p}`).innerHTML = files.length
         ? files.map(({ asset, kind }) => link(asset.browser_download_url, kind.label(asset.name), size(asset.size))).join("")
         : link(release.html_url, "Downloads on GitHub", "");
-      if (p === os && files.length) document.getElementById("hero-download").href = files[0].asset.browser_download_url;
+      if (p === os && files.length) {
+        const match = files.find(({ asset }) => isArm(asset.name) === isArm(ua)) ?? files[0];
+        document.getElementById("hero-download").href = match.asset.browser_download_url;
+      }
     }
 
     const date = new Date(release.published_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
