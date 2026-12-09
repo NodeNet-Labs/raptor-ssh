@@ -47,7 +47,8 @@ export function Dialog({ title, onClose, closeOnBackdrop = false, className, chi
         if (closeOnBackdrop && pressedOnBackdrop.current && e.target === e.currentTarget) onClose();
       }}
     >
-      <header className="dialog__header">
+      {/* A modal makes the top bar inert, and macOS has no other title bar to drag. */}
+      <header className="dialog__header" data-tauri-drag-region="deep">
         <h2 id={titleId} className="dialog__title">
           {title}
         </h2>
