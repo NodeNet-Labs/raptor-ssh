@@ -1,4 +1,4 @@
-// Types mirror the Rust structs in src-tauri/crates/raptor (settings, agent,
+// Types mirror the Rust structs in src-tauri/src (settings, agent,
 // app). Field names are snake_case to match the JSON exactly.
 
 import { invoke } from "@tauri-apps/api/core";

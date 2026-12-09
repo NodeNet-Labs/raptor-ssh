@@ -3,8 +3,8 @@
 
 use tauri::{AppHandle, Manager};
 
-use raptor::app::{App, State};
-use raptor::settings::Host;
+use crate::app::{App, State};
+use crate::settings::Host;
 
 // Argument names are snake_case on the JS side too, matching the JSON shapes.
 

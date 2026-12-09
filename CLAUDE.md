@@ -16,14 +16,16 @@ Windows.
 src/                     React frontend (Vite, TypeScript)
   api.ts                 Types mirroring the Rust JSON, and every command
   format.ts              KeyEntry (saved and found keys) and display helpers
-src-tauri/               Cargo workspace root and the Tauri app crate
+src-tauri/               The one Rust crate (lib name `raptor`)
+  src/lib.rs             `run`: builds the Tauri app around `App`
   src/commands.rs        Tauri glue only: one command per app action
-  crates/raptor          The core, independent of Tauri
+  src/*.rs               The core modules below
 ```
 
-### crates/raptor
+### The core
 Four modules that don't import each other, and `app` on top of them. The one
-exception: `sshconfig` reads the data types from `settings`.
+exception: `sshconfig` reads the data types from `settings`. None of the five
+may import `tauri`: the compiler no longer enforces it, so reviewers do.
 
 - `settings`: `Settings` (keys, hosts, output dir, extra socket paths) in
   `<config dir>/raptor-ssh/settings.json`, `load` and atomic `save`. The only
@@ -47,7 +49,7 @@ exception: `sshconfig` reads the data types from `settings`.
   action is refused, so the user's file is never overwritten.
 - The old settings format is not migrated: the app is early alpha.
 - Error messages shown in the UI are full sentences built in the core.
-- Tests live in `crates/raptor/tests/`, one file per module, through the
+- Tests live in `src-tauri/tests/`, one file per core module, through the
   public API. The agent and discovery tests bind Unix sockets.
 - Line budgets per module are in ARCHITECTURE.md; going well past one is a
   design question to raise, not something to just do.
@@ -55,8 +57,8 @@ exception: `sshconfig` reads the data types from `settings`.
 ## Checks
 Run from `src-tauri/`:
 ```
-cargo fmt --all
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo fmt
+cargo clippy --all-targets -- -D warnings
+cargo test
 ```
 Frontend, from the repo root: `pnpm build` (runs `tsc`).

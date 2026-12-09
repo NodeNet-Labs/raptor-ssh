@@ -1,8 +1,21 @@
+//! Raptor SSH: settings are the only saved state; the ssh config and `.pub`
+//! files are rendered from them, and agent sockets are rescanned on demand.
+//! See ARCHITECTURE.md. Unix only (macOS and Linux).
+//!
+//! `agent`, `app`, `discovery`, `settings` and `sshconfig` are the core and
+//! never import `tauri`; `commands` and `run` are the only Tauri glue.
+
+pub mod agent;
+pub mod app;
+pub mod discovery;
+pub mod settings;
+pub mod sshconfig;
+
 mod commands;
 
 use tauri::Manager;
 
-use raptor::app::App;
+use crate::app::App;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
