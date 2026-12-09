@@ -85,7 +85,7 @@ p {
   -webkit-user-select: none;
 }
 
-/* Room for the traffic lights (trafficLightPosition x: 16 in tauri.conf.json). */
+/* Room for the traffic lights (trafficLightPosition x: 18 in tauri.conf.json). */
 .macos .topbar {
   padding-left: 92px;
 }
